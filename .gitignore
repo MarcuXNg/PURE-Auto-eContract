@@ -1,0 +1,6 @@
+data/
+node_modules/
+*.pdf
+!test/fixtures/**/*.pdf
+.env
+.DS_Store
