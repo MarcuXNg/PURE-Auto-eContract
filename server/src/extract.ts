@@ -53,7 +53,7 @@ export async function extractContract(fileName: string, buf: Buffer): Promise<Ex
   } catch {
     throw new ExtractError("PDF_INVALID", "PDF bị lỗi, không đọc được chữ");
   }
-  const { fields, signatures, notice } = extractFields(fileName, text);
+  const { fields, signatures, notice, people, kocParty } = extractFields(fileName, text);
   const scanned = text.charCount < 30;
   return {
     fileName,
@@ -63,6 +63,8 @@ export async function extractContract(fileName: string, buf: Buffer): Promise<Ex
     notice: scanned
       ? "PDF này là ảnh (scan), không có chữ để đọc. Gõ tay các thông tin và kéo ô ký vào đúng chỗ – hoặc tải lại PDF trực tiếp từ Google Docs (Tệp › Tải xuống › PDF)."
       : notice,
+    kocParty,
+    people,
     fields,
     signatures,
   };

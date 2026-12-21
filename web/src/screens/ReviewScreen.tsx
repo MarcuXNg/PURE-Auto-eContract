@@ -14,6 +14,8 @@ import { SavedHint } from "../components/SavedHint";
 import { CopyButton } from "../components/CopyButton";
 import { SignatureShot } from "../components/SignatureShot";
 import { api } from "../api";
+import { PartiesPanel } from "../components/PartiesPanel";
+import { SIGNATURE_KIND_LABEL } from "@pure/shared";
 import { boxDescription, copyAllText, documentName, editedTargets, issuesFor, nameAscii, type Session } from "../lib/form";
 import { exportFinalPdf, exportPng } from "../lib/pdf";
 
@@ -168,10 +170,19 @@ export function ReviewScreen(props: {
             old={session.readCccd ? `${maskCccd(session.readCccd)} (${normalizeCccd(session.readCccd).length} số)` : ""}
           />
           <Row label="Phương thức ký" value="EKYC" />
+          <PartiesPanel session={session} />
           <div className="sig-section">
             <h4>Vị trí ô ký</h4>
-            <div>① KOC: {boxDescription(session, "koc")}</div>
-            <div>② Công ty: {boxDescription(session, "company")}</div>
+            {(["koc", "company"] as const).map((w) => {
+              const b = form.signatures[w];
+              return (
+                <div key={w}>
+                  {w === "koc" ? "① KOC" : "② Công ty"}: <strong>{b.signer || "(chưa chọn người ký)"}</strong> ·{" "}
+                  {b.kind ? SIGNATURE_KIND_LABEL[b.kind] : "(chưa chọn loại chữ ký)"} · {boxDescription(session, w)} · x=
+                  {Math.round(b.x)}, y={Math.round(b.y)}, rộng={Math.round(b.w)}, cao={Math.round(b.h)} pt
+                </div>
+              );
+            })}
           </div>
           {warnings.length > 0 && (
             <div className="alert alert-warning">

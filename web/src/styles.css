@@ -220,3 +220,40 @@ footer {
 .saved-help summary { cursor: pointer; color: var(--primary); }
 .saved-help ol { margin: 6px 0 0 18px; padding: 0; }
 kbd { border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; font-size: 12px; background: #fff; }
+.signer { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 6px 0; font-size: 14px; }
+.signer label { display: flex; align-items: center; gap: 6px; }
+.signer select { max-width: 320px; }
+.signer input { flex: 1; min-width: 180px; }
+.geometry { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 4px 0 6px; font-size: 13px; }
+.geometry label { display: flex; align-items: center; gap: 4px; }
+.geometry input { width: 64px; padding: 4px 6px; text-align: right; font-variant-numeric: tabular-nums; }
+.sigbox .resize { position: absolute; right: -6px; bottom: -6px; width: 14px; height: 14px; background: currentColor; border: 2px solid #fff; border-radius: 3px; cursor: nwse-resize; touch-action: none; }
+.sigbox .signer-name { display: block; font-size: 11px; font-weight: 600; opacity: 0.85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kind-toggle { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; margin: 6px 0 2px; }
+.kind-toggle button { border: none; border-radius: 0; background: #fff; padding: 5px 10px; font-size: 13px; }
+.kind-toggle button + button { border-left: 1px solid var(--line); }
+.kind-toggle button.on { background: var(--primary); color: #fff; }
+.sigbox .kind-tag { margin-left: 4px; font-size: 11px; }
+/* Step pipeline */
+.stepper { list-style: none; margin: 0 0 14px; padding: 10px 12px; display: flex; gap: 0; background: #fff; border: 1px solid var(--line); border-radius: 12px; overflow-x: auto; }
+.step { flex: 1; display: flex; align-items: center; gap: 8px; min-width: 150px; position: relative; padding-right: 18px; }
+.step:not(:last-child)::after { content: ""; position: absolute; right: 6px; top: 50%; width: 10px; height: 2px; background: var(--line); }
+.step-dot { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 13px; background: #e5e7eb; color: var(--muted); }
+.step-text { display: flex; flex-direction: column; line-height: 1.2; }
+.step-title { font-weight: 600; font-size: 13px; color: var(--muted); }
+.step-hint { font-size: 11px; color: var(--muted); }
+.step-done .step-dot { background: var(--ok); color: #fff; }
+.step-done .step-title { color: var(--text, #111827); }
+.step-current .step-dot { background: var(--primary); color: #fff; box-shadow: 0 0 0 4px #99f6e4; }
+.step-current .step-title { color: var(--primary); }
+.step-error .step-dot { background: var(--err); color: #fff; }
+.step-error .step-title { color: var(--err); }
+.parties { border-top: 1px solid var(--line); padding-top: 10px; margin-top: 10px; }
+.party { margin-bottom: 10px; }
+.party-title { font-weight: 700; margin-bottom: 4px; }
+.party-item { display: grid; grid-template-columns: 150px 1fr auto; align-items: center; gap: 8px; padding: 3px 0; }
+/* Keep the PDF in view while editing the long right column */
+@media (min-width: 961px) {
+  .columns > .preview { position: sticky; top: 76px; max-height: calc(100vh - 140px); display: flex; flex-direction: column; }
+  .columns > .preview .preview-scroll { flex: 1; min-height: 0; overflow: auto; }
+}

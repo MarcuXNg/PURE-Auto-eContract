@@ -1,3 +1,4 @@
+import { toUpperVi } from "./names.js";
 import { CCCD_REGEX, type Rect, type SignatureBox } from "./schema.js";
 import { hasValidProvinceCode, normalizeCccd } from "./cccd.js";
 import { normalizeMonth } from "./names.js";
@@ -74,7 +75,13 @@ export function validateForm(v: FormValues, pages: PageSize[]): Issue[] {
     const page = pages[box.page - 1];
     if (!page) err(target, `Ô ký ${label} nằm ở trang không tồn tại`);
     else if (!rectInsidePage(box, page)) err(target, `Ô ký ${label} nằm ngoài trang`);
+    if (box.w < 20 || box.h < 15) err(target, `Ô ký ${label} quá nhỏ (tối thiểu rộng 20, cao 15 pt)`);
     if (!box.found) warn(target, `Ô ký ${label} chưa được app xác nhận vị trí – soát kỹ trên trang`);
+    if (box.signer !== undefined && !box.signer?.trim()) warn(target, `Chưa chọn người ký cho ô ${label}`);
+  }
+  const kocSigner = v.signatures.koc.signer?.trim();
+  if (kocSigner && v.partnerName.trim() && toUpperVi(kocSigner) !== toUpperVi(v.partnerName)) {
+    warn("signatureKoc", `Người ký ô KOC (${toUpperVi(kocSigner)}) khác tên đối tác (${toUpperVi(v.partnerName)})`);
   }
   const { koc, company } = v.signatures;
   if (koc.page === company.page && rectsOverlap(koc, company)) {

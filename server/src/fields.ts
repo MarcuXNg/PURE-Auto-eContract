@@ -1,4 +1,4 @@
-import { normalizeBrand, normalizeMonth, toUpperVi, type Candidate, type ExtractResult, type Field, type SignatureBox, type Source } from "@pure/shared";
+import { normalizeBrand, normalizeMonth, toUpperVi, type Candidate, type Person, type ExtractResult, type Field, type SignatureBox, type Source } from "@pure/shared";
 import type { Line, PdfText, Segment } from "./pdftext.js";
 
 type Party = "A" | "B";
@@ -80,6 +80,24 @@ function cleanName(raw: string): string | null {
     .replace(/\s+/g, " ")
     .trim();
   return NAME_VALUE.test(v) && !NOT_A_NAME.test(v) ? toUpperVi(v) : null;
+}
+
+/** First person's name in a party section (heading "BÊN B: NAME" or a name label). */
+function nameInSection(section: Section | undefined): { value: string; line: Line } | null {
+  if (!section) return null;
+  for (const line of section.lines) {
+    const text = line.text;
+    const afterHeading = text.match(/^\s*(?:[IVX]+\.\s*|\d+\.\s*)?(?:BÊN|Bên)\s+[AB]\b[^:：]*[:：]\s*(.+)$/);
+    const candidates = [afterHeading?.[1]];
+    const m = text.match(NAME_LABEL);
+    if (m && m.index !== undefined) candidates.push(text.slice(m.index + m[0].length));
+    for (const c of candidates) {
+      if (!c || NOT_A_NAME.test(c)) continue;
+      const name = cleanName(c);
+      if (name) return { value: name, line };
+    }
+  }
+  return null;
 }
 
 function findName(koc: Section | undefined, rolesSure: boolean, signName: { value: string; source: Source } | null): Field {
@@ -302,7 +320,10 @@ function fallbackBox(text: PdfText, side: "left" | "right"): SignatureBox {
   };
 }
 
-export function extractFields(fileName: string, text: PdfText): Pick<ExtractResult, "fields" | "signatures"> & { notice?: string } {
+export function extractFields(
+  fileName: string,
+  text: PdfText,
+): Pick<ExtractResult, "fields" | "signatures" | "people" | "kocParty"> & { notice?: string } {
   const lines = text.pages.flatMap((p) => p.lines);
   const sections = findSections(lines);
   const roles = partyRoles(sections);
@@ -325,9 +346,51 @@ export function extractFields(fileName: string, text: PdfText): Pick<ExtractResu
     company: companySig?.box ?? fallbackBox(text, roles.company === "A" ? "left" : "right"),
   };
 
+  const partnerName = findName(kocSection, roles.sure, kocSig?.name ?? null);
+
+  // Everyone we can name: party sections first, then names printed under the signature anchors.
+  const people: Person[] = [];
+  const sectionEmail = (party: Party | null) => {
+    const sec = sections.find((x) => x.party === party);
+    for (const l of sec?.lines ?? []) {
+      const m = l.text.match(EMAIL);
+      if (m) return m[0].toLowerCase();
+    }
+    return null;
+  };
+  const organization = (party: Party | null) => {
+    const sec = sections.find((x) => x.party === party);
+    for (const l of sec?.lines ?? []) {
+      const m = l.text.match(/((?:CÔNG\s*TY|Công\s*ty)[^\t–,;:]*?)(?=\s*(?:[–,;\t]|-\s|Mã\s*số|MST|$))/u);
+      if (m) return toUpperVi(m[1]!.trim());
+    }
+    return null;
+  };
+  const addPerson = (name: string | null | undefined, party: Party | null, source?: Source) => {
+    if (!name || people.some((p) => p.name === name)) return;
+    const role: Person["role"] = party === roles.koc ? "koc" : party === roles.company ? "company" : null;
+    const label = party ? `Bên ${party} – ${role === "koc" ? "KOC" : "đại diện công ty"}` : "Tên trong hợp đồng";
+    const email = role === "koc" ? (findEmail(lines, sections, roles).value ?? null) : sectionEmail(party);
+    people.push({ name, party, role, label, source, email, organization: role === "company" ? organization(party) : null });
+  };
+  addPerson(partnerName.value, roles.koc, partnerName.source);
+  for (const sec of sections) {
+    const n = nameInSection(sec);
+    addPerson(n?.value, sec.party, n ? sourceOf(n.line) : undefined);
+  }
+  if (kocSig?.name) addPerson(kocSig.name.value, roles.koc, kocSig.name.source);
+  if (companySig?.name) addPerson(companySig.name.value, roles.company, companySig.name.source);
+  const companyRep = people.find((p) => p.role === "company");
+  signatures.koc.signer = partnerName.value ?? null;
+  signatures.koc.kind = "image"; // KOC signs with eKYC image signature
+  signatures.company.kind = "digital"; // company: digital signature with seal
+  signatures.company.signer = companySig?.name?.value ?? companyRep?.name ?? null;
+
   return {
+    kocParty: roles.koc,
+    people,
     fields: {
-      partnerName: findName(kocSection, roles.sure, kocSig?.name ?? null),
+      partnerName,
       email: findEmail(lines, sections, roles),
       cccd: findCccd(lines, sections, roles),
       brand: findBrand(lines, fileName),

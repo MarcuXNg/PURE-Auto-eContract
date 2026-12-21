@@ -120,6 +120,21 @@ describe("extractor accuracy on fake fixtures", () => {
     expect(r.fields.email.confidence).not.toBe("sure");
   });
 
+  it("lists the people for the signer pickers and pre-selects both signers", async () => {
+    const r = await extractContract("x.pdf", read("hop-dong-mau-GIA-6.pdf"));
+    expect(r.people.map((p) => [p.name, p.role])).toEqual([
+      ["ĐINH CÔNG BẢO", "koc"],
+      ["NGUYỄN VĂN MẪU", "company"],
+    ]);
+    expect(r.signatures.koc.signer).toBe("ĐINH CÔNG BẢO");
+    expect(r.people[0]).toMatchObject({ email: "bao.dinh@gmail.com" });
+    expect(r.people[1]).toMatchObject({ email: "hr@pure-mau.vn", organization: "CÔNG TY TNHH PURE MẪU" });
+    expect(r.signatures.company.signer).toBe("NGUYỄN VĂN MẪU");
+    const r3 = await extractContract("x.pdf", read("hop-dong-mau-GIA-3.pdf"));
+    expect(r3.kocParty).toBe("A");
+    expect(r3.signatures.company.signer).toBe("ĐỖ THỊ HOA");
+  });
+
   it("scanned PDF: no text → all fields missing, boxes not found, notice shown", async () => {
     const r = await extractContract("scan.pdf", read("hop-dong-mau-GIA-4.pdf"));
     expect(r.notice).toMatch(/ảnh \(scan\)/);

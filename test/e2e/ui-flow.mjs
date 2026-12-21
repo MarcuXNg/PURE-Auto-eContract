@@ -97,6 +97,54 @@ await page.getByText("Trang 2 / 2").waitFor();
 assert.equal(await page.locator(".sigbox").count(), 2);
 step("page selector moves a signature box between pages");
 
+// Typed position and size; values outside the page are clamped
+const geo = (name, which) => page.getByLabel(`${name} ô ký ${which}`);
+await geo("Rộng", "Công ty").fill("150");
+await geo("Rộng", "Công ty").press("Enter");
+await geo("X", "Công ty").fill("5000");
+await geo("X", "Công ty").press("Enter");
+assert.equal(await geo("X", "Công ty").inputValue(), String(595 - 150));
+await geo("X", "Công ty").fill("60");
+await geo("X", "Công ty").press("Enter");
+await geo("Cao", "Công ty").press("ArrowUp");
+await page.getByText("bạn đã đổi kích thước").first().waitFor();
+step("typed X / Y / width / height, clamped to the page");
+
+// Resize with the corner handle
+const kocBox = page.locator(".sigbox").first();
+const wBefore = Number(await geo("Rộng", "KOC").inputValue());
+const handle = await kocBox.locator(".resize").boundingBox();
+await page.mouse.move(handle.x + 5, handle.y + 5);
+await page.mouse.down();
+await page.mouse.move(handle.x - 40, handle.y + 20, { steps: 5 });
+await page.mouse.up();
+assert.ok(Number(await geo("Rộng", "KOC").inputValue()) < wBefore);
+step("resize handle changes the box size");
+
+// Signers come from the names read in the PDF; kind defaults: KOC = image, company = digital
+assert.equal(await page.getByLabel("Người ký ô KOC", { exact: true }).inputValue(), "MÁ HỒNG ANH");
+assert.equal(await page.getByLabel("Người ký ô Công ty", { exact: true }).inputValue(), "NGUYỄN VĂN MẪU");
+assert.equal(await page.getByRole("radio", { name: "🖼 Chữ ký ảnh" }).first().getAttribute("aria-checked"), "true");
+await page.getByLabel("Người ký ô Công ty", { exact: true }).selectOption("__other__");
+await page.getByLabel("Tên người ký ô Công ty").fill("Trần Văn Kế Toán");
+await page.getByLabel("Người ký ô Công ty", { exact: true }).selectOption("NGUYỄN VĂN MẪU");
+step("signer picker lists extracted names, typed name possible; signature kind toggles");
+
+// Parties panel: signer 1 / signer 2 with copyable name and email, read from the PDF
+const parties = page.locator(".parties").first();
+await parties.getByText("Người ký 2 – Công ty (Bên A)").waitFor();
+await parties.getByText("CÔNG TY TNHH PURE MẪU").waitFor();
+await parties.locator(".party").nth(1).locator(".party-item").filter({ hasText: "Người đại diện ký" }).getByRole("button").click();
+assert.equal(await clipboard(), "NGUYỄN VĂN MẪU");
+step("parties panel: signer 1 / signer 2 name and email copyable");
+
+// Step pipeline: info and boxes done → "Xem lại" is the current step
+assert.equal(await page.locator(".step-done").count(), 4);
+assert.match(await page.locator('.step[aria-current="step"]').innerText(), /Xem lại/);
+await page.waitForTimeout(500);
+await shot("2e-signature-edit", true);
+step("step pipeline shows the current step");
+
 await page.getByRole("button", { name: "Xem lại bản cuối ►" }).click();
 await page.getByText("Thông tin cuối cùng").waitFor();
 await page.waitForTimeout(800);
@@ -138,6 +186,10 @@ assert.match(all, /^- Tên tài liệu: PURE - HDDV - HONGANH - DOVE T11$/m);
 assert.match(all, /^ {3}\+ CMT\/CCCD\/Số hộ chiếu: 001234567899$/m);
 assert.match(all, /^ {3}\+ Loại ký: EKYC$/m);
 assert.match(all, /^- Người ký 2 \(Công ty – Bên A\):$/m);
+assert.match(all, /^ {3}\+ Họ tên: NGUYỄN VĂN MẪU$/m);
+assert.match(all, /^ {3}\+ Loại chữ ký: Chữ ký số \(con dấu \+ chữ ký\)$/m);
+assert.match(all, /^- Thông tin chữ ký ảnh:\n {3}1\. MÁ HỒNG ANH \(KOC – Bên B\)$/m);
+assert.match(all, /^- Thông tin chữ ký số \(con dấu \+ chữ ký\):\n {3}1\. NGUYỄN VĂN MẪU \(Công ty – Bên A\)$/m);
 step("copy all uses the 'Tên tài liệu / Người ký' format");
 
 // Screenshot of the two signature boxes goes to the clipboard as an image

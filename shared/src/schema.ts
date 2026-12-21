@@ -44,8 +44,28 @@ export const signatureBoxSchema = rectSchema.extend({
   /** Anchor phrase the box was placed under, e.g. "ĐẠI DIỆN BÊN B". null when not found. */
   anchor: z.string().nullable(),
   found: z.boolean(),
+  /** Who signs in this box (a name from `people`, or typed). */
+  signer: z.string().nullable().optional(),
+  /** MobiFone eContract field type: "image" = chữ ký ảnh (eKYC), "digital" = chữ ký số (con dấu + chữ ký). */
+  kind: z.enum(["image", "digital"]).optional(),
 });
+export const SIGNATURE_KIND_LABEL = { image: "Chữ ký ảnh", digital: "Chữ ký số (con dấu + chữ ký)" } as const;
 export type SignatureBox = z.infer<typeof signatureBoxSchema>;
+
+/** A person named in the contract (party sections or under a signature anchor). */
+export const personSchema = z.object({
+  name: z.string(),
+  party: z.enum(["A", "B"]).nullable(),
+  role: z.enum(["koc", "company"]).nullable(),
+  /** e.g. "Bên B – KOC", "Bên A – đại diện công ty" */
+  label: z.string(),
+  /** Email written in this person's party section. */
+  email: z.string().nullable().optional(),
+  /** Company name for the company party ("CÔNG TY TNHH …"). */
+  organization: z.string().nullable().optional(),
+  source: sourceSchema.optional(),
+});
+export type Person = z.infer<typeof personSchema>;
 
 export const FIELD_KEYS = ["partnerName", "email", "cccd", "brand", "month"] as const;
 export type FieldKey = (typeof FIELD_KEYS)[number];
@@ -59,6 +79,10 @@ export const extractResultSchema = z.object({
   mock: z.boolean(),
   /** Message for the user about the whole document (e.g. scanned PDF, unsure which party is the KOC). */
   notice: z.string().optional(),
+  /** Which party (A or B) is the KOC. */
+  kocParty: z.enum(["A", "B"]).default("B"),
+  /** Everyone the app could name, for the "Người ký" pickers. */
+  people: z.array(personSchema).default([]),
   fields: z.object({
     partnerName: fieldSchema,
     email: fieldSchema,

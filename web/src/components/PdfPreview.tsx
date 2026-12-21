@@ -1,3 +1,4 @@
+import { setBoxGeometry } from "../lib/form";
 import { useEffect, useRef, useState, type PointerEvent as RPointerEvent, type ReactNode } from "react";
 import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
 import type { Rect, SignatureBox } from "@pure/shared";
@@ -47,21 +48,27 @@ export function PdfPreview(props: {
     };
   }, [doc, page, scale]);
 
-  const drag = useRef<{ which: Which; startX: number; startY: number; box: SignatureBox } | null>(null);
+  const drag = useRef<{ which: Which; mode: "move" | "resize"; startX: number; startY: number; box: SignatureBox } | null>(
+    null,
+  );
 
-  const onPointerDown = (which: Which) => (e: RPointerEvent<HTMLDivElement>) => {
+  const onPointerDown = (which: Which, mode: "move" | "resize") => (e: RPointerEvent<HTMLDivElement>) => {
     if (!editable) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
-    drag.current = { which, startX: e.clientX, startY: e.clientY, box: boxes[which] };
+    e.stopPropagation();
+    (e.currentTarget.closest(".sigbox") as HTMLElement).setPointerCapture(e.pointerId);
+    drag.current = { which, mode, startX: e.clientX, startY: e.clientY, box: boxes[which] };
   };
   const onPointerMove = (e: RPointerEvent<HTMLDivElement>) => {
     const d = drag.current;
     if (!d || !onBoxChange) return;
     const dx = (e.clientX - d.startX) / scale;
     const dy = (e.clientY - d.startY) / scale;
-    const x = Math.min(Math.max(d.box.x + dx, 0), size.width - d.box.w);
-    const y = Math.min(Math.max(d.box.y + dy, 0), size.height - d.box.h);
-    onBoxChange(d.which, { ...d.box, x, y });
+    onBoxChange(
+      d.which,
+      d.mode === "move"
+        ? setBoxGeometry(d.box, { x: d.box.x + dx, y: d.box.y + dy }, size)
+        : setBoxGeometry(d.box, { w: d.box.w + dx, h: d.box.h + dy }, size),
+    );
   };
   const onPointerUp = () => {
     drag.current = null;
@@ -106,13 +113,23 @@ export function PdfPreview(props: {
                 key={which}
                 className={`sigbox ${editable ? "draggable" : ""}`}
                 style={{ ...style(b), borderColor: COLORS[which], color: COLORS[which] }}
-                onPointerDown={onPointerDown(which)}
+                onPointerDown={onPointerDown(which, "move")}
                 onPointerMove={onPointerMove}
                 onPointerUp={onPointerUp}
-                title={editable ? "Kéo để chỉnh vị trí" : undefined}
+                title={editable ? "Kéo để chỉnh vị trí · kéo góc ◢ để đổi kích thước" : undefined}
               >
                 <strong>{which === "koc" ? "①" : "②"}</strong> {which === "koc" ? "KOC" : "Công ty"}
                 {edited?.[which] ? " ✏️" : ""}
+                {b.kind && <span className="kind-tag">{b.kind === "image" ? "🖼 ảnh" : "🔏 số"}</span>}
+                {b.signer && <span className="signer-name">{b.signer}</span>}
+                {editable && (
+                  <div
+                    className="resize"
+                    role="presentation"
+                    aria-label={`Đổi kích thước ô ${which === "koc" ? "KOC" : "Công ty"}`}
+                    onPointerDown={onPointerDown(which, "resize")}
+                  />
+                )}
               </div>
             );
           })}
@@ -121,7 +138,7 @@ export function PdfPreview(props: {
       <div className="legend">
         <span style={{ color: COLORS.koc }}>■ ① KOC ký</span>
         <span style={{ color: COLORS.company }}>■ ② Công ty ký</span>
-        {editable && <span className="muted">Ô sai chỗ? Kéo ô để chỉnh lại.</span>}
+        {editable && <span className="muted">Ô sai chỗ? Kéo ô để chỉnh lại, kéo góc ◢ để đổi kích thước.</span>}
       </div>
       {editable && onBoxChange && (
         <div className="move-boxes">

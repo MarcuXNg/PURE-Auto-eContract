@@ -9,6 +9,7 @@ import { HistoryScreen } from "./screens/HistoryScreen";
 import { SettingsScreen } from "./screens/SettingsScreen";
 import { BatchSummary } from "./screens/BatchSummary";
 import { QueueBar } from "./components/QueueBar";
+import { Stepper } from "./components/Stepper";
 
 type Tab = "process" | "history" | "settings";
 
@@ -213,6 +214,7 @@ export function App() {
                 onSummary={() => setShowSummary(true)}
               />
             )}
+            {!showSummary && <Stepper item={active} />}
             {items.length === 0 ? (
               <UploadScreen onFiles={addFiles} />
             ) : showSummary ? (

@@ -18,7 +18,10 @@ import { PdfPreview } from "../components/PdfPreview";
 import { FieldRow, statusOf } from "../components/FieldRow";
 import { CopyButton } from "../components/CopyButton";
 import { SignatureShot } from "../components/SignatureShot";
-import { boxDescription, copyAllText, moveBoxToPage, documentName, editedTargets, issuesFor, nameAscii, type Form, type Session } from "../lib/form";
+import { PartiesPanel } from "../components/PartiesPanel";
+import { SignerPicker } from "../components/SignerPicker";
+import { BoxGeometry } from "../components/BoxGeometry";
+import { boxDescription, copyAllText, moveBoxToPage, setBoxGeometry, documentName, editedTargets, issuesFor, nameAscii, type Form, type Session } from "../lib/form";
 
 export function ResultScreen(props: {
   session: Session;
@@ -245,10 +248,13 @@ export function ResultScreen(props: {
             <strong>EKYC</strong>
           </FieldRow>
 
+          <PartiesPanel session={session} />
+
           <div className="sig-section">
             <h4>Vị trí ô ký</h4>
             <p className="muted small hint">
-              PDF có {result.pageCount} trang. Chọn trang cho từng ô, rồi kéo ô trên trang bên trái tới chỗ muốn ký.
+              PDF có {result.pageCount} trang. Với từng ô: chọn trang, chọn người ký, rồi kéo ô trên trang bên trái (kéo góc
+              ◢ để đổi kích thước) hoặc gõ số X, Y, Rộng, Cao.
             </p>
             {(["koc", "company"] as const).map((which) => {
               const t = which === "koc" ? "signatureKoc" : "signatureCompany";
@@ -287,6 +293,35 @@ export function ResultScreen(props: {
                       Xem
                     </button>
                   </div>
+                  <div className="kind-toggle" role="radiogroup" aria-label={`Loại chữ ký ô ${which === "koc" ? "KOC" : "Công ty"}`}>
+                    {(["image", "digital"] as const).map((k) => (
+                      <button
+                        key={k}
+                        type="button"
+                        role="radio"
+                        aria-checked={box.kind === k}
+                        className={box.kind === k ? "on" : ""}
+                        onClick={() => setBox(which, { ...box, kind: k })}
+                      >
+                        {k === "image" ? "🖼 Chữ ký ảnh" : "🔏 Chữ ký số (con dấu + chữ ký)"}
+                      </button>
+                    ))}
+                  </div>
+                  <SignerPicker
+                    which={which}
+                    people={result.people ?? []}
+                    value={box.signer ?? ""}
+                    onChange={(signer) => setBox(which, { ...box, signer })}
+                  />
+                  <BoxGeometry
+                    which={which}
+                    box={box}
+                    page={result.pages[box.page - 1]!}
+                    onChange={(change) => {
+                      setBox(which, setBoxGeometry(box, change, result.pages[box.page - 1]!));
+                      setPage(box.page);
+                    }}
+                  />
                   <div className="muted small">{boxDescription(session, which)}</div>
                   {of(t).map((i) => (
                     <div key={i.message} className={`msg msg-${i.level}`}>

@@ -12,6 +12,7 @@ import {
   type Issue,
   type IssueTarget,
   type SignatureBox,
+  SIGNATURE_KIND_LABEL,
 } from "@pure/shared";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 
@@ -81,7 +82,29 @@ export const EDIT_LABELS: Record<IssueTarget, string> = {
 };
 
 const sameBox = (a: SignatureBox, b: SignatureBox) =>
-  a.page === b.page && Math.abs(a.x - b.x) < 0.5 && Math.abs(a.y - b.y) < 0.5;
+  a.page === b.page &&
+  Math.abs(a.x - b.x) < 0.5 &&
+  Math.abs(a.y - b.y) < 0.5 &&
+  Math.abs(a.w - b.w) < 0.5 &&
+  Math.abs(a.h - b.h) < 0.5 &&
+  (a.signer ?? "") === (b.signer ?? "") &&
+  (a.kind ?? "") === (b.kind ?? "");
+
+export const MIN_BOX = { w: 20, h: 15 };
+
+/** Apply typed / dragged geometry, kept inside the page and above the minimum size. */
+export function setBoxGeometry(
+  box: SignatureBox,
+  change: Partial<Pick<SignatureBox, "x" | "y" | "w" | "h">>,
+  page: { width: number; height: number },
+): SignatureBox {
+  const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), Math.max(lo, hi));
+  const w = clamp(change.w ?? box.w, MIN_BOX.w, page.width);
+  const h = clamp(change.h ?? box.h, MIN_BOX.h, page.height);
+  const x = clamp(change.x ?? box.x, 0, page.width - w);
+  const y = clamp(change.y ?? box.y, 0, page.height - h);
+  return { ...box, x, y, w, h };
+}
 
 /** Which fields differ from what the app read (CCCD: from what was read or picked). */
 export function editedTargets(s: Session): IssueTarget[] {
@@ -118,9 +141,12 @@ export function boxDescription(s: Session, which: "koc" | "company"): string {
   const page = s.result.pages[box.page - 1];
   const parts = [`Trang ${box.page}`];
   if (page) parts.push(boxSide(box, page.width));
-  const moved = editedTargets(s).includes(which === "koc" ? "signatureKoc" : "signatureCompany");
+  const o = s.original.signatures[which];
+  const moved = o.page !== box.page || Math.abs(o.x - box.x) >= 0.5 || Math.abs(o.y - box.y) >= 0.5;
+  const resized = Math.abs(o.w - box.w) >= 0.5 || Math.abs(o.h - box.h) >= 0.5;
   if (moved) parts.push("bạn đã kéo lại vị trí");
-  else if (box.anchor && box.found) parts.push(`dưới “${box.anchor}”`);
+  if (resized) parts.push("bạn đã đổi kích thước");
+  if (!moved && !resized && box.anchor && box.found) parts.push(`dưới “${box.anchor}”`);
   return parts.join(" · ");
 }
 
@@ -136,26 +162,56 @@ function boxCoords(s: Session, which: "koc" | "company"): string {
  * "Copy tất cả" text. Fixed field labels so it can be pasted into another tool
  * that fills the MobiFone form (requested format: Tên tài liệu / Người ký 1 / …).
  */
+const kindLabel = (b: SignatureBox) => (b.kind ? SIGNATURE_KIND_LABEL[b.kind] : "(chưa chọn)");
+
+/**
+ * "Copy tất cả" text. Fixed field labels so it can be pasted into another tool
+ * that fills the MobiFone form (requested format: Tên tài liệu / Người ký 1 / …).
+ */
 export function copyAllText(s: Session): string {
   const f = s.form;
   const koc = s.form.signatures.koc;
   const company = s.form.signatures.company;
+  const kocParty = s.result.kocParty ?? "B";
+  const companyParty = kocParty === "A" ? "B" : "A";
+  const signer = (b: SignatureBox) => (b.signer?.trim() ? toUpperVi(b.signer) : "(chưa chọn)");
+  const boxes = [
+    { key: "koc" as const, box: koc, who: `KOC – Bên ${kocParty}` },
+    { key: "company" as const, box: company, who: `Công ty – Bên ${companyParty}` },
+  ];
+  const section = (kind: "image" | "digital") => {
+    const list = boxes.filter((b) => b.box.kind === kind);
+    if (!list.length) return [`   + (không có ô nào)`];
+    return list.flatMap((b, i) => [
+      `   ${i + 1}. ${signer(b.box)} (${b.who})`,
+      `      + Trang ký: ${b.box.page}`,
+      `      + Tọa độ ô ký: ${boxCoords(s, b.key)}`,
+    ]);
+  };
   return [
     `- Tên tài liệu: ${documentName(f)}`,
     `- Số trang: ${s.result.pageCount}`,
-    `- Người ký 1 (KOC – Bên B):`,
+    `- Người ký 1 (KOC – Bên ${kocParty}):`,
     `   + Họ tên: ${toUpperVi(f.partnerName)}`,
     `   + Họ tên (viết thường): ${toTitleVi(f.partnerName)}`,
     `   + Loại ký: EKYC`,
     `   + Email: ${f.email.trim()}`,
     `   + CMT/CCCD/Số hộ chiếu: ${normalizeCccd(f.cccd)}`,
+    `   + Người ký tại ô: ${signer(koc)}`,
+    `   + Loại chữ ký: ${kindLabel(koc)}`,
     `   + Vị trí ký: ${boxDescription(s, "koc")}`,
     `   + Trang ký: ${koc.page}`,
     `   + Tọa độ ô ký: ${boxCoords(s, "koc")}`,
-    `- Người ký 2 (Công ty – Bên A):`,
+    `- Người ký 2 (Công ty – Bên ${companyParty}):`,
+    `   + Họ tên: ${signer(company)}`,
+    `   + Loại chữ ký: ${kindLabel(company)}`,
     `   + Vị trí ký: ${boxDescription(s, "company")}`,
     `   + Trang ký: ${company.page}`,
     `   + Tọa độ ô ký: ${boxCoords(s, "company")}`,
+    `- Thông tin chữ ký ảnh:`,
+    ...section("image"),
+    `- Thông tin chữ ký số (con dấu + chữ ký):`,
+    ...section("digital"),
     `- Thông tin phụ:`,
     `   + Tên không dấu: ${nameAscii(f)}`,
     `   + Nhãn hàng: ${normalizeBrand(f.brand)}`,
