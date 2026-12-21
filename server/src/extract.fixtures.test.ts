@@ -540,15 +540,21 @@ describe("extractor accuracy on fake fixtures", () => {
     expect(extractFields("hop-dong.pdf", textOf(lines)).fields.nameAscii.value).toBeNull();
   });
 
-  it("brand in a sentence vs the file name; label wins; file name is the fallback", () => {
+  it("brand: file name first; the contract only when the file name has none", () => {
     const body = (l: string) => ["BÊN A: CÔNG TY TNHH PURE MẪU", "BÊN B (KOC): LÊ VĂN NĂM", "Điều 1. Nội dung.", l];
-    const r1 = extractFields("x.pdf", textOf(body("CTV quảng bá sản phẩm cho nhãn hàng SUNSILK trên TikTok.")));
-    expect(r1.fields.brand).toMatchObject({ value: "SUNSILK", confidence: "sure" });
-    const r2 = extractFields("PURE - HDDV - NAM - AXE T11.pdf", textOf(body("CTV quảng bá cho nhãn hàng SUNSILK.")));
-    expect(r2.fields.brand).toMatchObject({ value: "SUNSILK", confidence: "check" });
-    const r3 = extractFields("PURE - HDDV - NAM - AXE T11.pdf", textOf(body("CTV quảng bá cho nhãn hàng của đối tác.")));
-    expect(r3.fields.brand).toMatchObject({ value: "AXE", confidence: "check" });
+    // no brand in the file name → read in the contract (label, then sentence)
+    expect(extractFields("x.pdf", textOf(body("Nhãn hàng: SUNSILK"))).fields.brand).toMatchObject({ value: "SUNSILK", confidence: "sure" });
+    expect(extractFields("x.pdf", textOf(body("CTV quảng bá sản phẩm cho nhãn hàng SUNSILK trên TikTok."))).fields.brand).toMatchObject({ value: "SUNSILK", confidence: "sure" });
+    // file name wins; same in the contract → sure
+    expect(extractFields("PURE - HDDV - NAM - AXE T11.pdf", textOf(body("Nhãn hàng: AXE"))).fields.brand).toMatchObject({ value: "AXE", confidence: "sure" });
+    // file name wins; contract says something else → still the file name, flagged
+    const r = extractFields("PURE - HDDV - NAM - AXE T11.pdf", textOf(body("Nhãn hàng: SUNSILK")));
+    expect(r.fields.brand).toMatchObject({ value: "AXE", confidence: "check" });
+    expect(r.fields.brand.note).toContain("SUNSILK");
+    // file name only
+    expect(extractFields("PURE - HDDV - NAM - AXE T11.pdf", textOf(body("Không có gì."))).fields.brand).toMatchObject({ value: "AXE", confidence: "sure" });
   });
+
 
   it("channel link: a social link wins over other links; a non-social link alone is 'check'", () => {
     const body = (l: string[]) => ["BÊN A: CÔNG TY TNHH PURE MẪU", "Website: https://pure.vn", "BÊN B (KOC): LÊ VĂN NĂM", "Điều 1. Nội dung.", ...l];

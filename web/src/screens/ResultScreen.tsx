@@ -183,6 +183,11 @@ export function ResultScreen(props: {
                 └ Tên không dấu: {note("nameAscii", "nameAscii")}
               </div>
             )}
+            {note("brand", "brand") && (
+              <div className={`msg msg-${result.fields.brand.confidence === "sure" ? "ok" : "warning"}`}>
+                └ Nhãn hàng: {note("brand", "brand")}
+              </div>
+            )}
             {note("month", "month") && <div className="msg msg-warning">└ Tháng: {note("month", "month")}</div>}
           </FieldRow>
 

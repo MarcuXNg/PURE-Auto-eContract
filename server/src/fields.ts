@@ -432,27 +432,39 @@ function findChannelName(lines: Line[], link: Field): Field {
   return { value: null, confidence: "missing", note: "Không thấy tên kênh trong hợp đồng" };
 }
 
-function findBrand(lines: Line[], fileName: string): Field {
+/** Brand written in the contract: a "Nhãn hàng: …" label first, then "… cho nhãn hàng DOVE …" in a sentence. */
+function brandInPdf(lines: Line[]): { value: string; source: Source } | null {
   for (const re of BRAND_LABELS) {
     for (const line of lines) {
       const m = line.text.match(re);
       const raw = m ? m[1]!.trim().replace(/\s+T\d{1,2}$/i, "") : "";
       const v = normalizeBrand(raw.split(/\s+/).slice(0, 3).join(" "));
-      if (v) return { value: v, confidence: "sure", source: sourceOf(line) };
+      if (v) return { value: v, source: sourceOf(line) };
     }
   }
-  const fromName = parseFileName(fileName).brand;
-  // "… quảng bá sản phẩm cho nhãn hàng DOVE MEN trên …": the brand written in a sentence (in capitals).
   for (const line of lines) {
     const m = line.text.match(/nhãn\s*hàng\s+([A-ZĐ0-9][A-ZĐ0-9&'+.\-]*(?:\s+[A-ZĐ0-9][A-ZĐ0-9&'+.\-]*){0,2})(?![\p{Ll}])/u);
     const v = m ? normalizeBrand(m[1]!.replace(/[.\-]+$/, "").replace(/\s+T\d{1,2}$/, "")) : "";
-    if (!v || /^(?:CỦA|CHO|VÀ)$/.test(v)) continue;
-    return fromName && fromName !== v
-      ? { value: v, confidence: "check", note: `Đọc trong hợp đồng; tên file ghi ${fromName} – soát lại`, source: sourceOf(line) }
-      : { value: v, confidence: "sure", source: sourceOf(line) };
+    if (v && !/^(?:CỦA|CHO|VÀ)$/.test(v)) return { value: v, source: sourceOf(line) };
   }
-  if (fromName) return { value: fromName, confidence: "check", note: "Lấy từ tên file PDF – soát lại" };
-  return { value: null, confidence: "missing", note: "Không tìm thấy nhãn hàng – gõ tay" };
+  return null;
+}
+
+/** Brand: the uploaded file name first ("PURE - HDDV - HONGANH - AXE T11.pdf"); only without one, the contract text. */
+function findBrand(lines: Line[], fileName: string): Field {
+  const fromName = parseFileName(fileName).brand;
+  const inPdf = brandInPdf(lines);
+  if (fromName) {
+    if (!inPdf || inPdf.value === fromName) return { value: fromName, confidence: "sure", note: "Lấy từ tên file PDF", source: inPdf?.source };
+    return {
+      value: fromName,
+      confidence: "check",
+      note: `Lấy từ tên file PDF; trong hợp đồng ghi ${inPdf.value} – soát lại`,
+      source: inPdf.source,
+    };
+  }
+  if (inPdf) return { value: inPdf.value, confidence: "sure", source: inPdf.source };
+  return { value: null, confidence: "missing", note: "Không tìm thấy nhãn hàng (tên file và hợp đồng đều không có) – gõ tay" };
 }
 
 function findMonth(lines: Line[], fileName: string, contractDate: Field): Field {
