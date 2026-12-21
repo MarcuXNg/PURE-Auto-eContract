@@ -4,3 +4,6 @@ node_modules/
 !test/fixtures/**/*.pdf
 .env
 .DS_Store
+dist/
+*.tsbuildinfo
+test-results/

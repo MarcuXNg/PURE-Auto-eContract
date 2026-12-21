@@ -1,0 +1,19 @@
+# Used on the staff Macs. The image is pre-built by GitHub Actions (see .github/workflows/release.yml).
+services:
+  app:
+    image: ghcr.io/marcuxng/pure-auto-econtract:latest
+    platform: linux/arm64
+    container_name: pure-auto-econtract
+    # Only this Mac can open the app – not other machines on the network.
+    ports:
+      - "127.0.0.1:3000:3000"
+    # History, settings and logs live on the Mac, so updating the app keeps them.
+    volumes:
+      - ./data:/app/data
+    environment:
+      TZ: Asia/Ho_Chi_Minh
+    # Turned off = really off. Nothing restarts it in the background.
+    restart: "no"
+    read_only: true
+    tmpfs:
+      - /tmp

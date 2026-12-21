@@ -1,0 +1,9 @@
+# Developers: build the image from source instead of pulling it.
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
+services:
+  app:
+    image: pure-auto-econtract:dev
+    build:
+      context: .
+      args:
+        APP_VERSION: dev-local

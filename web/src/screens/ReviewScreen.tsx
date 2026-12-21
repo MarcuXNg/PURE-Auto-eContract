@@ -1,0 +1,157 @@
+import { useState } from "react";
+import {
+  cccdLast4,
+  maskCccd,
+  normalizeBrand,
+  normalizeCccd,
+  normalizeMonth,
+  toTitleVi,
+  toUpperVi,
+  type IssueTarget,
+} from "@pure/shared";
+import { PdfPreview } from "../components/PdfPreview";
+import { CopyButton } from "../components/CopyButton";
+import { SignatureShot } from "../components/SignatureShot";
+import { api } from "../api";
+import { boxDescription, copyAllText, documentName, editedTargets, issuesFor, nameAscii, type Session } from "../lib/form";
+import { exportPdf, exportPng } from "../lib/pdf";
+
+export function ReviewScreen(props: { session: Session; onBack: () => void; onDone: () => void }) {
+  const { session } = props;
+  const { form, original, result } = session;
+  const [page, setPage] = useState(form.signatures.koc.page);
+  const [checked, setChecked] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const edited = editedTargets(session);
+  const warnings = issuesFor(session).filter((i) => i.level === "warning");
+  const docName = documentName(form);
+
+  const Row = (p: { label: string; value: string; display?: string; target?: IssueTarget; old?: string }) => {
+    const isEdited = p.target ? edited.includes(p.target) : false;
+    return (
+      <div className={`review-row ${isEdited ? "is-edited" : ""}`}>
+        <div className="field-head">
+          <span className="field-label">{p.label}</span>
+          {isEdited && <span className="badge badge-edited">✏️ đã sửa</span>}
+        </div>
+        <div className="field-body">
+          <div className="field-value">
+            <strong>{p.display ?? p.value}</strong>
+          </div>
+          <CopyButton value={p.value} />
+        </div>
+        {isEdited && p.old !== undefined && <div className="msg muted">└ cũ: {p.old || "(trống)"}</div>}
+      </div>
+    );
+  };
+
+  const done = async () => {
+    setSaving(true);
+    setError(null);
+    try {
+      await api.addHistory({
+        fileName: session.file.name,
+        partnerName: toUpperVi(form.partnerName),
+        documentName: docName,
+        cccdLast4: cccdLast4(form.cccd),
+        editedFields: edited,
+      });
+      props.onDone();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Không lưu được");
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="result">
+      <div className="file-bar">
+        <span>
+          <strong>XEM LẠI BẢN CUỐI</strong> · {session.file.name}
+        </span>
+        <span>
+          ✅ Không còn lỗi · {edited.length ? `✏️ Bạn đã sửa ${edited.length} mục` : "Không sửa mục nào"}
+        </span>
+      </div>
+      {result.mock && (
+        <div className="alert alert-mock">
+          ⚠ <strong>BẢN THỬ GIAO DIỆN</strong> – dữ liệu giả, không dùng để tạo hợp đồng thật.
+        </div>
+      )}
+      <div className="columns">
+        <div>
+          <PdfPreview
+            doc={session.doc}
+            pages={result.pages}
+            page={page}
+            onPage={setPage}
+            boxes={form.signatures}
+            editable={false}
+            edited={{ koc: edited.includes("signatureKoc"), company: edited.includes("signatureCompany") }}
+          />
+          <SignatureShot doc={session.doc} boxes={form.signatures} fileBase={docName} />
+          <div className="export">
+            <button type="button" onClick={() => exportPng(session.doc, form.signatures, docName)}>
+              ⬇ Tải ảnh trang ký (PNG)
+            </button>
+            <button type="button" onClick={() => exportPdf(session.bytes, form.signatures, docName)}>
+              ⬇ Tải trang ký (PDF)
+            </button>
+          </div>
+        </div>
+        <div className="panel">
+          <h3>Thông tin cuối cùng</h3>
+          <Row label="Tên hợp đồng" value={docName} target={edited.some((t) => ["nameAscii", "brand", "month"].includes(t)) ? "brand" : undefined} old={documentName(original)} />
+          <div className="subrows">
+            <Row label="Tên không dấu" value={nameAscii(form)} target="nameAscii" old={nameAscii(original)} />
+            <Row label="Nhãn hàng" value={normalizeBrand(form.brand)} target="brand" old={normalizeBrand(original.brand)} />
+            <Row
+              label="Tháng"
+              value={`T${normalizeMonth(form.month)}`}
+              target="month"
+              old={normalizeMonth(original.month) ? `T${normalizeMonth(original.month)}` : ""}
+            />
+          </div>
+          <Row label="Tên đối tác (VIẾT HOA)" value={toUpperVi(form.partnerName)} target="partnerName" old={toUpperVi(original.partnerName)} />
+          <Row label="Tên đối tác (Hoa chữ đầu)" value={toTitleVi(form.partnerName)} />
+          <Row label="Email" value={form.email.trim()} target="email" old={original.email} />
+          <Row
+            label="CCCD"
+            value={normalizeCccd(form.cccd)}
+            display={maskCccd(form.cccd)}
+            target="cccd"
+            old={session.readCccd ? `${maskCccd(session.readCccd)} (${normalizeCccd(session.readCccd).length} số)` : ""}
+          />
+          <Row label="Phương thức ký" value="EKYC" />
+          <div className="sig-section">
+            <h4>Vị trí ô ký</h4>
+            <div>① KOC: {boxDescription(session, "koc")}</div>
+            <div>② Công ty: {boxDescription(session, "company")}</div>
+          </div>
+          {warnings.length > 0 && (
+            <div className="alert alert-warning">
+              {warnings.map((w) => (
+                <div key={w.message}>⚠ {w.message}</div>
+              ))}
+            </div>
+          )}
+          <label className="confirm">
+            <input type="checkbox" checked={checked} onChange={(e) => setChecked(e.target.checked)} />
+            Tôi đã soát thông tin và vị trí ký
+          </label>
+          {error && <div className="alert alert-error">⛔ {error}</div>}
+          <div className="actions">
+            <button type="button" onClick={props.onBack}>
+              ◄ Quay lại sửa
+            </button>
+            <CopyButton value={copyAllText(session)} label="Copy tất cả" />
+            <button type="button" className="primary" disabled={!checked || saving} onClick={done}>
+              ✅ Đã tạo xong
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

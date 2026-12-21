@@ -5,15 +5,17 @@ Giao diện: [README.md](../../../README.md)
 
 ## Tổng quan
 
+**Tiến độ 21/12/2026:** giai đoạn 0–6 xong (v0.1, extract còn là dữ liệu giả). Chưa thử container trên Mac vì Docker Desktop máy dev bị treo; image được build + chạy thử trong CI (`ci.yml` job `docker`).
+
 | Giai đoạn | Nội dung | Cần PDF mẫu? | Kết quả user thấy được |
 |---|---|---|---|
-| 0 | Khởi tạo repo | Không | Repo GitHub công khai |
-| 1 | Docker + server tối thiểu | Không | `http://localhost:3000` hiện trang "Hello" |
-| 2 | File bấm đúp Mở / Tắt / Cập nhật | Không | Bấm đúp là mở app, không cần Terminal |
-| 3 | Tự build image khi ra bản mới (CI) | Không | Có thể cập nhật bằng nút |
-| 4 | Giao diện đủ 5 màn hình (dữ liệu giả) | Không | Click thử toàn bộ luồng |
-| 5 | Lịch sử (SQLite) | Không | Màn Lịch sử hoạt động |
-| 6 | Hướng dẫn cài đặt cho user | Không | README cài từ đầu trên Mac M2 |
+| 0 ✅ | Khởi tạo repo | Không | Repo GitHub công khai |
+| 1 ✅ | Docker + server tối thiểu | Không | `http://localhost:3000` hiện trang "Hello" |
+| 2 ✅ | File bấm đúp Mở / Tắt / Cập nhật | Không | Bấm đúp là mở app, không cần Terminal |
+| 3 ✅ | Tự build image khi ra bản mới (CI) | Không | Có thể cập nhật bằng nút |
+| 4 ✅ | Giao diện đủ 5 màn hình (dữ liệu giả) | Không | Click thử toàn bộ luồng |
+| 5 ✅ | Lịch sử (SQLite) | Không | Màn Lịch sử hoạt động |
+| 6 ✅ | Hướng dẫn cài đặt cho user | Không | README cài từ đầu trên Mac M2 |
 | 7 | Đọc PDF + trích dữ liệu | **Có** | Upload PDF thật ra dữ liệu thật |
 | 8 | Tìm ô ký + kéo chỉnh | **Có** | Ô ký tự khoanh đúng chỗ |
 | 9 | Màn Xem lại + xuất trang ký | Có | Tải PNG/PDF trang ký |

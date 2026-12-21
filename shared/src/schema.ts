@@ -1,0 +1,108 @@
+import { z } from "zod";
+
+/** CCCD is ALWAYS a string of exactly 12 digits. Never convert to number (leading zeros matter). */
+export const CCCD_REGEX = /^\d{12}$/;
+
+export const confidenceSchema = z.enum(["sure", "check", "missing"]);
+export type Confidence = z.infer<typeof confidenceSchema>;
+
+/** Rectangle in PDF points, origin at the TOP-LEFT of the page. */
+export const rectSchema = z.object({
+  x: z.number(),
+  y: z.number(),
+  w: z.number().positive(),
+  h: z.number().positive(),
+});
+export type Rect = z.infer<typeof rectSchema>;
+
+export const sourceSchema = z.object({
+  page: z.number().int().min(1),
+  bbox: rectSchema,
+  line: z.string(),
+});
+export type Source = z.infer<typeof sourceSchema>;
+
+export const candidateSchema = z.object({
+  value: z.string(),
+  label: z.string(),
+  source: sourceSchema,
+});
+export type Candidate = z.infer<typeof candidateSchema>;
+
+export const fieldSchema = z.object({
+  value: z.string().nullable(),
+  confidence: confidenceSchema,
+  /** Why confidence is not "sure" (shown to the user). */
+  note: z.string().optional(),
+  source: sourceSchema.optional(),
+  candidates: z.array(candidateSchema).optional(),
+});
+export type Field = z.infer<typeof fieldSchema>;
+
+export const signatureBoxSchema = rectSchema.extend({
+  page: z.number().int().min(1),
+  /** Anchor phrase the box was placed under, e.g. "ĐẠI DIỆN BÊN B". null when not found. */
+  anchor: z.string().nullable(),
+  found: z.boolean(),
+});
+export type SignatureBox = z.infer<typeof signatureBoxSchema>;
+
+export const FIELD_KEYS = ["partnerName", "email", "cccd", "brand", "month"] as const;
+export type FieldKey = (typeof FIELD_KEYS)[number];
+
+export const extractResultSchema = z.object({
+  fileName: z.string(),
+  pageCount: z.number().int().min(1),
+  pages: z.array(z.object({ width: z.number(), height: z.number() })),
+  ocr: z.boolean(),
+  /** true while extraction is a UI placeholder (before real PDF parsing exists). */
+  mock: z.boolean(),
+  fields: z.object({
+    partnerName: fieldSchema,
+    email: fieldSchema,
+    cccd: fieldSchema,
+    brand: fieldSchema,
+    month: fieldSchema,
+  }),
+  signatures: z.object({ koc: signatureBoxSchema, company: signatureBoxSchema }),
+});
+export type ExtractResult = z.infer<typeof extractResultSchema>;
+
+/** Final data the user copies into MobiFone eContract. */
+export const contractDataSchema = z.object({
+  document_name: z.string().min(1),
+  partner_name: z.string().min(1),
+  email: z.email(),
+  cccd: z.string().regex(CCCD_REGEX),
+  signing_method: z.literal("EKYC"),
+});
+export type ContractData = z.infer<typeof contractDataSchema>;
+
+export const historyInputSchema = z.object({
+  fileName: z.string().min(1).max(255),
+  partnerName: z.string().min(1).max(255),
+  documentName: z.string().min(1).max(255),
+  /** Only the last 4 digits. The full CCCD is never sent to the server for storage. */
+  cccdLast4: z.string().regex(/^\d{4}$/),
+  editedFields: z.array(z.string().max(40)).max(20),
+});
+export type HistoryInput = z.infer<typeof historyInputSchema>;
+
+export interface HistoryEntry extends HistoryInput {
+  id: number;
+  createdAt: string;
+}
+
+export const settingsSchema = z.object({ autoUpdate: z.boolean() });
+export type Settings = z.infer<typeof settingsSchema>;
+
+export interface LogStats {
+  files: number;
+  bytes: number;
+  oldest: string | null;
+  retentionDays: number;
+}
+
+export const LOG_RETENTION_DAYS = 30;
+export const HISTORY_RETENTION_MONTHS = 12;
+export const MAX_UPLOAD_BYTES = 20 * 1024 * 1024;

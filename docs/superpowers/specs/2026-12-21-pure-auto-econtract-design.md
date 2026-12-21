@@ -181,6 +181,17 @@ cổng 3000 bị chiếm, macOS chặn file `.command` lần đầu → chuột 
 - User cung cấp ≥1 PDF hợp đồng mẫu (đã thay thông tin giả) để xác định nhãn, bố cục trang ký,
   vị trí nhãn hàng/tháng. Các phần khác (Docker, scripts, giao diện, lịch sử) làm trước được.
 
+## 7b. Bổ sung khi làm (21/12/2026, user yêu cầu)
+- Lịch sử lưu tên đối tác; giữ lịch sử 12 tháng, log 30 ngày (user chốt).
+- Nút copy riêng cho từng phần của tên hợp đồng: tên không dấu, nhãn hàng, tháng (`T11`).
+- "Copy tất cả" theo mẫu cố định để dán sang công cụ khác:
+  `- Tên tài liệu / - Người ký 1 (KOC): + Họ tên, + Loại ký, + Email, + CMT/CCCD/Số hộ chiếu, + Vị trí ký, + Trang ký,
+  + Tọa độ ô ký / - Người ký 2 (Công ty) / - Thông tin phụ`. Tọa độ tính bằng pt, gốc góc trên-trái.
+  ⚠ Đoạn này chứa CCCD đầy đủ + email: dán vào công cụ AI bên ngoài là đưa dữ liệu cá nhân ra ngoài máy.
+- "Chụp vùng 2 ô ký": cắt vùng quanh 2 ô ký (kèm tiêu đề ĐẠI DIỆN BÊN A/B), copy ảnh vào clipboard hoặc tải PNG.
+- Docker image dùng Node 24 LTS (Node 20 đã hết hỗ trợ 04/2026).
+- Thời điểm kiểm tra cập nhật gần nhất lưu ở `data/.last-update-check` (epoch giây), không trong settings.json.
+
 ## 8. Quyết định của Claude (user soát khi đọc)
 - Lịch sử chỉ ghi khi bấm "Đã tạo xong"; không lưu PDF; chỉ 4 số cuối CCCD.
 - "Tắt app" = bấm file Tắt; đóng tab không tắt; giao diện luôn nhắc.

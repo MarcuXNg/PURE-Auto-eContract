@@ -1,296 +1,354 @@
 # PURE Auto eContract
 
-> **Trạng thái:** BẢN NHÁP – phác thảo giao diện để duyệt. Chưa có code.
+App chạy trên MacBook giúp nhân viên PURE **chuẩn bị hợp đồng KOC trước khi tạo trên MobiFone eContract**:
+đọc PDF hợp đồng, lấy thông tin đối tác, kiểm tra lỗi, chỉ ra vị trí 2 ô ký, cho xem lại bản cuối
+và **copy từng dòng** (hoặc copy tất cả) để dán sang MobiFone.
 
-App web chạy trên MacBook (localhost). Đọc PDF hợp đồng KOC, lấy thông tin đối tác,
-tìm vị trí ô ký, hiện bảng thông tin để user **tự copy sang MobiFone eContract**.
+- App **không** kết nối MobiFone, **không** ký thay ai. Nhân viên tự tạo hợp đồng và ký eKYC trên MobiFone.
+- App chỉ mở được trên chính máy đó: **http://localhost:3000**.
 
-App **không** kết nối MobiFone, **không** ký thay ai.
-
----
-
-## Luồng sử dụng
-
-```
-Tải PDF từ Google Docs ──► Kéo thả vào app ──► Kiểm tra thông tin + xem vị trí ký
-        ──► Sửa nếu sai ──► Xem lại bản cuối ──► Copy sang MobiFone eContract
-        ──► Bấm "Đã tạo xong" (lưu lịch sử)
-```
-
-Truy cập: mở trình duyệt, vào **http://localhost:3000**
+> ### ⚠ Trạng thái hiện tại: bản thử giao diện (v0.1)
+> Giao diện, lịch sử, log, cài đặt, Docker và các nút bấm đúp đã chạy được.
+> **Phần đọc dữ liệu thật từ PDF chưa làm**, vì đang chờ PDF hợp đồng mẫu.
+> App đang trả **DỮ LIỆU GIẢ** và luôn hiện khung vàng “BẢN THỬ GIAO DIỆN”.
+> **Không dùng bản này để tạo hợp đồng thật.**
 
 ---
 
-## Màn hình 1 – Upload
+## Mục lục
 
-```
-┌──────────────────────────────────────────────────────────────────────┐
-│  PURE Auto eContract                          [ Xử lý ]  [ Lịch sử ] │
-├──────────────────────────────────────────────────────────────────────┤
-│                                                                      │
-│      ┌──────────────────────────────────────────────────────────┐    │
-│      │                                                          │    │
-│      │                         📄                               │    │
-│      │                                                          │    │
-│      │          Kéo thả file PDF hợp đồng vào đây               │    │
-│      │                        hoặc                              │    │
-│      │                  [  Chọn file PDF  ]                     │    │
-│      │                                                          │    │
-│      │          Chỉ nhận .pdf · tối đa 20MB                     │    │
-│      └──────────────────────────────────────────────────────────┘    │
-│                                                                      │
-│      Gần đây:                                                        │
-│      • Hop-dong-KOC-NguyenVanA.pdf     hôm nay 09:12   ✅ Đã xong    │
-│      • Hop-dong-KOC-TranThiB.pdf       hôm qua 16:40   ✅ Đã xong    │
-│                                                                      │
-└──────────────────────────────────────────────────────────────────────┘
-```
-
-Khi đang đọc file:
-
-```
-│      ⏳ Đang đọc Hop-dong-KOC.pdf ...  (trang 3/5)                    │
-│      ▓▓▓▓▓▓▓▓▓▓▓▓░░░░░░░░                                            │
-```
+1. [Mô hình hệ thống](#1-mô-hình-hệ-thống)
+2. [Tính năng & giao diện](#2-tính-năng--giao-diện)
+3. [Cài đặt lần đầu trên MacBook M2](#3-cài-đặt-lần-đầu-trên-macbook-m2)
+4. [Dùng hằng ngày](#4-dùng-hằng-ngày)
+5. [Cập nhật app](#5-cập-nhật-app)
+6. [Dữ liệu cá nhân & bảo mật](#6-dữ-liệu-cá-nhân--bảo-mật)
+7. [Lỗi thường gặp](#7-lỗi-thường-gặp)
+8. [Dành cho dev](#8-dành-cho-dev)
 
 ---
 
-## Màn hình 2 – Kết quả (dữ liệu hợp lệ)
+## 1. Mô hình hệ thống
 
-Bên trái: xem trước trang ký, ô ký được khoanh màu. Bên phải: thông tin để copy.
+![Mô hình hệ thống PURE Auto eContract](docs/images/architecture.svg)
 
-```
-┌──────────────────────────────────────────────────────────────────────────────┐
-│  PURE Auto eContract                                  [ Xử lý ]  [ Lịch sử ] │
-├──────────────────────────────────────────────────────────────────────────────┤
-│  📄 HDDV-HongAnh-AXE.pdf  ·  5 trang                       [ Đổi file khác ] │
-│  ✅ Dữ liệu hợp lệ – sẵn sàng tạo trên MobiFone                              │
-├─────────────────────────────────────┬────────────────────────────────────────┤
-│  XEM TRƯỚC TRANG KÝ                 │  THÔNG TIN COPY SANG MOBIFONE          │
-│                                     │                                        │
-│  ◄ Trang 5 / 5 ►        [ 🔍+ 🔍- ] │  Tên hợp đồng                          │
-│  ┌───────────────────────────────┐  │  PURE - HDDV - HONGANH - AXE T11 [📋] │
-│  │  XÁC NHẬN HỢP ĐỒNG            │  │    Tên không dấu [HONGANH ]            │
-│  │                               │  │    Nhãn hàng     [AXE     ]            │
-│  │  ĐẠI DIỆN BÊN A  ĐẠI DIỆN BÊN B│  │    Tháng         [T11     ]            │
-│  │  (Công ty)       (KOC)        │  │                                        │
-│  │ ┏━━━━━━━━━━┓   ┏━━━━━━━━━━┓   │  │  Tên đối tác (VIẾT HOA)                │
-│  │ ┃    ②     ┃   ┃    ①     ┃   │  │  MÁ HỒNG ANH                     [📋] │
-│  │ ┃ Công ty  ┃   ┃   KOC    ┃   │  │  Tên đối tác (Hoa chữ đầu)             │
-│  │ ┗━━━━━━━━━━┛   ┗━━━━━━━━━━┛   │  │  Má Hồng Anh                     [📋] │
-│  │   PURE          Má Hồng Anh   │  │                                        │
-│  └───────────────────────────────┘  │  Email                                 │
-│                                     │  example@gmail.com               [📋] │
-│  ① ô xanh = KOC ký                  │                                        │
-│  ② ô cam  = Công ty ký              │  CCCD                                  │
-│                                     │  0012••••7890                👁  [📋] │
-│  Ô sai chỗ? Kéo ô để chỉnh lại.     │                                        │
-│                                     │  Phương thức ký                        │
-│                                     │  EKYC                            [📋] │
-│                                     │ ────────────────────────────────────── │
-│                                     │  VỊ TRÍ Ô KÝ (đặt tay trên MobiFone)   │
-│                                     │  ① KOC     : Trang 5 · bên PHẢI        │
-│                                     │  ② Công ty : Trang 5 · bên TRÁI        │
-│                                     │                                        │
-│                                     │  [ Copy tất cả ] [ Xem lại bản cuối ► ]│
-└─────────────────────────────────────┴────────────────────────────────────────┘
-```
+Bản tương tác (bấm vào từng khối để xem chi tiết): [docs/architecture/pure-auto-econtract.html](docs/architecture/pure-auto-econtract.html)
 
-- **📋 Copy:** mỗi dòng dữ liệu có nút copy riêng. Bấm → hiện "Đã copy ✓" 2 giây.
-- **Tên hợp đồng** ghép tự động: `PURE - HDDV - <tên không dấu> - <nhãn hàng> T<tháng>`.
-  App điền sẵn 3 phần nhỏ nếu đọc được trong PDF; phần nào không đọc được thì để trống, viền vàng, user gõ vào.
-  Sửa phần nhỏ → tên hợp đồng đổi theo ngay.
-- **Tên đối tác** hiện 2 bản: VIẾT HOA và Hoa Chữ Đầu, mỗi bản 1 nút copy.
-- **Phương thức ký:** cố định EKYC.
-- **👁 CCCD:** mặc định hiện `0123••••8901`, bấm 👁 mới hiện đủ. Nút Copy vẫn copy đủ 12 số.
-- **Sửa tay:** bấm vào giá trị nào cũng sửa được (khi app đọc sai). Ô đã sửa có chấm ✏️.
-- **Xem trước cập nhật ngay:** kéo ô ký hoặc sửa tên → khung xem trước bên trái đổi theo liền.
-- **Xem lại bản cuối ►:** sang Màn hình 3.
-
----
-
-## Màn hình 2b – Kết quả (dữ liệu lỗi)
-
-App **chặn**, không cho sang bước Xem lại khi còn lỗi đỏ.
-
-```
-┌──────────────────────────────────────────────────────────────────────────────┐
-│  📄 Hop-dong-KOC-LeVanC.pdf  ·  4 trang                    [ Đổi file khác ] │
-│  ⛔ Có 2 lỗi cần kiểm tra trước khi tạo hợp đồng                              │
-├─────────────────────────────────────┬────────────────────────────────────────┤
-│  XEM TRƯỚC TRANG KÝ                 │  Tên đối tác                           │
-│  ...                                │  Lê Văn C                     [📋 Copy]│
-│                                     │                                        │
-│                                     │  Email                                 │
-│                                     │  levanc@gmail                ⛔        │
-│                                     │  └ Email sai định dạng – sửa tay       │
-│                                     │                                        │
-│                                     │  CCCD                                  │
-│                                     │  01234567                    ⛔        │
-│                                     │  └ CCCD phải đủ 12 số (đang có 8)      │
-│                                     │                                        │
-│                                     │  ⚠ Không tìm thấy ô ký Công ty.        │
-│                                     │    Kéo ô ② vào đúng chỗ trên trang.    │
-│                                     │                                        │
-│                                     │        [ Xem lại bản cuối ► ]          │
-│                                     │              (đang khóa)               │
-└─────────────────────────────────────┴────────────────────────────────────────┘
-```
-
-Mức cảnh báo:
-- ⛔ **Đỏ – chặn:** thiếu tên, email sai, CCCD không đủ 12 số.
-- ⚠ **Vàng – nhắc:** không tự tìm được ô ký (user kéo tay), PDF dạng ảnh scan (đọc bằng OCR, cần soát kỹ).
-
----
-
-## Màn hình 3 – Xem lại bản cuối (sau khi sửa)
-
-Hiện **đúng những gì sẽ nhập vào MobiFone**, sau mọi chỉnh sửa. Dòng nào user đã sửa
-thì ghi rõ giá trị cũ → mới, để soát lại lần cuối.
-
-```
-┌──────────────────────────────────────────────────────────────────────────────┐
-│  PURE Auto eContract                                  [ Xử lý ]  [ Lịch sử ] │
-├──────────────────────────────────────────────────────────────────────────────┤
-│  XEM LẠI BẢN CUỐI  ·  Hop-dong-KOC-LeVanC.pdf                                │
-│  ✅ Không còn lỗi  ·  ✏️ Bạn đã sửa 3 mục                                     │
-├─────────────────────────────────────┬────────────────────────────────────────┤
-│  TRANG KÝ – VỊ TRÍ CUỐI CÙNG        │  THÔNG TIN CUỐI CÙNG                   │
-│                                     │                                        │
-│  ◄ Trang 4 / 4 ►        [ 🔍+ 🔍- ] │  Tên hợp đồng                          │
-│  ┌───────────────────────────────┐  │  Hợp đồng KOC - Lê Văn C      [📋 Copy]│
-│  │  XÁC NHẬN HỢP ĐỒNG            │  │                                        │
-│  │                               │  │  Tên đối tác                           │
-│  │  ĐẠI DIỆN BÊN A  ĐẠI DIỆN BÊN B│  │  Lê Văn C                     [📋 Copy]│
-│  │ ┏━━━━━━━━━━┓   ┏━━━━━━━━━━┓   │  │                                        │
-│  │ ┃ ② ✏️     ┃   ┃    ①     ┃   │  │  Email                        ✏️ đã sửa│
-│  │ ┃ Công ty  ┃   ┃   KOC    ┃   │  │  levanc@gmail.com             [📋 Copy]│
-│  │ ┗━━━━━━━━━━┛   ┗━━━━━━━━━━┛   │  │  └ cũ: levanc@gmail                    │
-│  │   PURE          Lê Văn C      │  │                                        │
-│  └───────────────────────────────┘  │  CCCD                         ✏️ đã sửa│
-│                                     │  0123••••5678          👁  [📋 Copy]  │
-│  ① KOC     : Trang 4 · bên PHẢI     │  └ cũ: 01234567 (thiếu 4 số)           │
-│  ② Công ty : Trang 4 · bên TRÁI ✏️  │                                        │
-│     (bạn đã kéo lại vị trí)         │ ────────────────────────────────────── │
-│                                     │  ☐ Tôi đã soát thông tin và vị trí ký  │
-│  [ ⬇ Tải ảnh trang ký ]             │                                        │
-│                                     │  [ ◄ Quay lại sửa ]                    │
-│                                     │  [ Copy tất cả ]  [ ✅ Đã tạo xong ]   │
-└─────────────────────────────────────┴────────────────────────────────────────┘
-```
-
-- **Chỉ đọc:** màn này không sửa được. Muốn sửa bấm **◄ Quay lại sửa** (giữ nguyên mọi chỉnh sửa).
-- **✏️ đã sửa:** đánh dấu mục user đổi so với app đọc được, kèm giá trị cũ. Ô ký kéo lại cũng có ✏️.
-- **⬇ Tải ảnh trang ký:** lưu ảnh trang ký có khoanh ô, mở cạnh MobiFone để đặt ô ký cho đúng.
-- **✅ Đã tạo xong:** chỉ bấm được khi đã tick ô "Tôi đã soát". Lưu lịch sử, về màn hình Upload.
-
----
-
-## Kiểm tra app đọc đúng hay sai
-
-### a) Bấm vào dòng nào → xem app đọc nó ở đâu trong PDF
-
-```
-┌─────────────────────────────────────┬────────────────────────────────────────┐
-│  ◄ Trang 1 / 5 ►                    │                                        │
-│  ┌───────────────────────────────┐  │  CCCD                    ✅ Chắc chắn  │
-│  │ BÊN B (KOC)                   │  │  0012••••7890            👁  [📋]     │
-│  │ Họ và tên: MÁ HỒNG ANH        │  │  └ Đọc ở: Trang 1, dòng "Số CCCD:"     │
-│  │ ┌───────────────────────────┐ │  │    ◄── đang tô vàng bên trái           │
-│  │ │Số CCCD: 001234567890      │◄┼──┤                                        │
-│  │ └───────────────────────────┘ │  │                                        │
-│  │ Email: example@gmail.com      │  │                                        │
-│  └───────────────────────────────┘  │                                        │
-└─────────────────────────────────────┴────────────────────────────────────────┘
-```
-
-Bấm vào một trường thì khung bên trái nhảy tới đúng trang và tô vàng chỗ app đã đọc.
-Tô nhầm chỗ tức là app đọc sai.
-
-### b) Mỗi trường có nhãn độ tin cậy
-
-| Nhãn | Nghĩa | User làm gì |
+| Thành phần | Chạy ở đâu | Làm gì |
 |---|---|---|
-| ✅ Chắc chắn | Tìm thấy đúng nhãn ("Số CCCD:", "Email:") và giá trị hợp lệ | Liếc qua |
-| ⚠ Cần soát | Đoán không theo nhãn, đọc bằng OCR, hoặc tìm thấy nhiều giá trị | Bấm xem chỗ tô vàng, soát kỹ |
-| ⛔ Không tìm thấy / sai | Thiếu hoặc không hợp lệ | Phải sửa tay |
+| **File bấm đúp** (`Mở`, `Tắt`, `Cập nhật`) | Mac | Bật/tắt Docker Desktop, chạy app, tải bản mới. Không cần gõ lệnh. |
+| **App server** (Fastify + pdf-lib + zod) | 1 container Docker | Nhận PDF, kiểm tra PDF, trả dữ liệu + vị trí ô ký, lưu lịch sử và log. Chỉ nghe `127.0.0.1:3000`. |
+| **Giao diện** (React + pdf.js) | Trình duyệt trên Mac | Vẽ trang PDF, kéo ô ký, sửa dữ liệu, copy, chụp vùng ô ký. |
+| **Thư mục `data/`** | Mac (ngoài container) | `history.db` (lịch sử), `settings.json` (cài đặt), `logs/` (nhật ký). Cập nhật app không mất dữ liệu. |
+| **GitHub Actions → GHCR** | Internet | Mỗi lần ra bản mới (tag `v*`) tự build image cho chip Apple (arm64) và đưa lên GHCR công khai. |
 
-### c) Nhiều giá trị giống nhau → bắt user chọn
-
-```
-│  CCCD                                          ⚠ Tìm thấy 2 số          │
-│  ( ) 001234567890   – Trang 1, mục BÊN B  (KOC)            [Xem]        │
-│  ( ) 079085001122   – Trang 1, mục BÊN A  (Đại diện công ty) [Xem]      │
-│  → Chọn số của KOC                                                       │
-```
-
-### d) Ô ký đặt có đúng chỗ không
-
-```
-│  ① KOC     : Trang 5 · bên PHẢI   ✅ ngay dưới "ĐẠI DIỆN BÊN B"         │
-│  ② Công ty : Trang 5 · bên TRÁI   ⚠ ô đang đè lên chữ – kéo xuống thấp hơn│
-```
-
-App tự kiểm tra: ô có nằm trong trang không, có đè lên chữ không, hai ô có chồng nhau không,
-có nằm gần cụm "ĐẠI DIỆN BÊN A/B" không.
+Thiết kế chi tiết: [docs/superpowers/specs/2026-12-21-pure-auto-econtract-design.md](docs/superpowers/specs/2026-12-21-pure-auto-econtract-design.md)
+· Kế hoạch: [docs/superpowers/plans/2026-12-21-pure-auto-econtract-plan.md](docs/superpowers/plans/2026-12-21-pure-auto-econtract-plan.md)
 
 ---
 
-## Màn hình 4 – Lịch sử
+## 2. Tính năng & giao diện
+
+Luồng làm việc:
 
 ```
-┌──────────────────────────────────────────────────────────────────────┐
-│  PURE Auto eContract                          [ Xử lý ]  [ Lịch sử ] │
-├──────────────────────────────────────────────────────────────────────┤
-│  🔍 Tìm theo tên đối tác...                                         │
-│                                                                      │
-│  Thời gian        File                       Đối tác       CCCD      │
-│  ───────────────────────────────────────────────────────────────────│
-│  21/12 09:12      Hop-dong-KOC-NguyenVanA    Nguyễn Văn A  ••••8901 ✅│
-│  20/12 16:40      Hop-dong-KOC-TranThiB      Trần Thị B    ••••4412 ✅│
-│                                                                      │
-│  Chỉ lưu hợp đồng đã bấm "Đã tạo xong". Chỉ lưu 4 số cuối CCCD.     │
-│  Không lưu file PDF.                                                 │
-└──────────────────────────────────────────────────────────────────────┘
+Tải PDF từ Google Docs ─► Kéo thả vào app ─► Soát / sửa / kéo ô ký ─► Xem lại bản cuối
+   ─► Copy sang MobiFone eContract ─► Bấm “Đã tạo xong” (lưu lịch sử)
 ```
+
+Ảnh dưới đây chụp từ app thật, chạy với file [hợp đồng mẫu GIẢ](test/fixtures/hop-dong-mau-GIA.pdf).
+
+### 2.1 Màn Xử lý – Upload
+
+![Upload](docs/images/1-upload.png)
+
+- Kéo thả PDF hoặc bấm **Chọn file PDF**. Chỉ nhận `.pdf`, tối đa 20MB.
+- PDF lỗi hoặc có mật khẩu → báo lỗi rõ ràng (“PDF đang đặt mật khẩu – bỏ mật khẩu rồi tải lại”).
+- Bên dưới hiện 5 hợp đồng làm gần nhất.
+
+### 2.2 Màn Kết quả – soát & sửa
+
+![Kết quả – chọn CCCD](docs/images/2a-result-pick-cccd.png)
+
+**Bên trái – xem trước PDF**
+- Vẽ đúng trang PDF, chuyển trang ◄ ►, phóng to/thu nhỏ 🔍.
+- **2 ô ký** được khoanh sẵn: ① KOC (xanh), ② Công ty (cam). **Kéo ô để chỉnh vị trí**; ô đã kéo có dấu ✏️.
+- **📷 Copy ảnh vùng 2 ô ký** / **⬇ Tải ảnh vùng 2 ô ký** (xem [2.6](#26-chụp-vùng-2-ô-ký)).
+
+**Bên phải – thông tin copy sang MobiFone** (mỗi dòng có nút 📋 copy riêng)
+
+| Trường | Ghi chú |
+|---|---|
+| **Tên hợp đồng** | Ghép tự động: `PURE - HDDV - <TÊN KHÔNG DẤU> - <NHÃN HÀNG> T<THÁNG>`, ví dụ `PURE - HDDV - HONGANH - AXE T11`. |
+| ├ Tên không dấu | Bỏ dấu, bỏ họ, viết liền: “MÁ HỒNG ANH” → `HONGANH`. Sửa được, có nút copy riêng. |
+| ├ Nhãn hàng | Ví dụ `AXE`. Sửa được, có nút copy riêng. |
+| └ Tháng | Ví dụ `T11`. Sửa được, có nút copy riêng. |
+| **Tên đối tác** | 2 bản, mỗi bản 1 nút copy: `MÁ HỒNG ANH` và `Má Hồng Anh`. |
+| **Email** | Kiểm tra đúng định dạng. |
+| **CCCD** | Luôn giữ số 0 ở đầu. Hiển thị che `0012••••7890`, bấm 👁 để hiện/sửa. Nút copy vẫn copy đủ 12 số. |
+| **Phương thức ký** | Cố định `EKYC`. |
+| **Vị trí ô ký** | Ví dụ “Trang 2 · bên PHẢI · dưới ‘ĐẠI DIỆN BÊN B’”. Bấm vào để nhảy tới trang ký. |
+
+**Nhãn độ tin cậy** cạnh mỗi trường:
+
+| Nhãn | Nghĩa |
+|---|---|
+| ✅ Chắc chắn | App tìm thấy đúng nhãn (“Số CCCD:”…) và giá trị hợp lệ |
+| ⚠ Cần soát | App phải đoán, đọc bằng OCR, hoặc tìm thấy nhiều giá trị |
+| ⛔ Sai / thiếu | Bắt buộc sửa |
+| ✏️ Đã sửa | Bạn đã sửa so với giá trị app đọc được |
+
+**Có nhiều số CCCD** (ví dụ CCCD của KOC và của người đại diện công ty) → app **không tự chọn**,
+liệt kê kèm vị trí để bạn chọn số của KOC.
+
+**Xem app đọc ở đâu:** bấm “Đọc ở: Trang 1, dòng …” → trang PDF nhảy tới đúng chỗ và **tô vàng** dòng app đã đọc.
+Tô nhầm chỗ = app đọc sai.
+
+![Tô vàng nguồn dữ liệu](docs/images/2b-result-source-highlight.png)
+
+**Lỗi chặn lại:** email sai, CCCD không đủ 12 số, thiếu nhãn hàng/tháng… → báo đỏ và **khóa** nút “Xem lại bản cuối”.
+
+![Lỗi bị chặn](docs/images/2c-result-errors.png)
+
+### 2.3 Màn Xem lại bản cuối
+
+![Xem lại bản cuối](docs/images/3-review.png)
+
+- **Chỉ xem**, không sửa được. Muốn sửa bấm **◄ Quay lại sửa** (giữ nguyên mọi chỉnh sửa).
+- Mục đã sửa có **✏️ đã sửa** kèm giá trị cũ, ví dụ `cũ: example@gmail.com`.
+- Tải trang ký: **PNG** hoặc **PDF** (bản sao có khoanh ô ký, **không sửa file gốc**).
+- Phải tick **“Tôi đã soát thông tin và vị trí ký”** thì nút **✅ Đã tạo xong** mới bấm được.
+- Bấm **Đã tạo xong** → lưu lịch sử, quay về màn Upload cho hợp đồng tiếp theo.
+
+### 2.4 Copy tất cả
+
+Nút **📋 Copy tất cả** (màn Kết quả và màn Xem lại) copy một đoạn theo mẫu cố định, để dán sang công cụ khác:
+
+```
+- Tên tài liệu: PURE - HDDV - HONGANH - AXE T11
+- Số trang: 2
+- Người ký 1 (KOC – Bên B):
+   + Họ tên: MÁ HỒNG ANH
+   + Họ tên (viết thường): Má Hồng Anh
+   + Loại ký: EKYC
+   + Email: example@gmail.com
+   + CMT/CCCD/Số hộ chiếu: 001234567890
+   + Vị trí ký: Trang 2 · bên PHẢI · dưới “ĐẠI DIỆN BÊN B”
+   + Trang ký: 2
+   + Tọa độ ô ký: x=345, y=522, rộng=190, cao=76 (đơn vị pt, gốc góc trên-trái, trang rộng=595, cao=842)
+- Người ký 2 (Công ty – Bên A):
+   + Vị trí ký: Trang 2 · bên TRÁI · dưới “ĐẠI DIỆN BÊN A”
+   + Trang ký: 2
+   + Tọa độ ô ký: x=60, y=522, rộng=190, cao=76 (đơn vị pt, gốc góc trên-trái, trang rộng=595, cao=842)
+- Thông tin phụ:
+   + Tên không dấu: HONGANH
+   + Nhãn hàng: AXE
+   + Tháng: T11
+```
+
+> ⚠ **Lưu ý bảo mật:** đoạn này chứa **CCCD đầy đủ và email** của KOC. Dán vào ChatGPT hay công cụ AI bên ngoài
+> nghĩa là gửi dữ liệu cá nhân ra khỏi máy công ty. Hãy kiểm tra chính sách của PURE trước khi làm vậy.
+
+### 2.5 Lịch sử
+
+![Lịch sử](docs/images/4-history.png)
+
+- Tìm theo tên đối tác, **không cần gõ dấu** (“hong anh” tìm ra “MÁ HỒNG ANH”).
+- Chỉ lưu hợp đồng đã bấm “Đã tạo xong”: thời gian, tên hợp đồng, đối tác, tên file, **4 số cuối CCCD**.
+- Không lưu file PDF. Tự xóa bản ghi cũ hơn **12 tháng**.
+
+### 2.6 Chụp vùng 2 ô ký
+
+Bấm **📷 Copy ảnh vùng 2 ô ký** → ảnh dưới đây vào clipboard, dán thẳng vào Zalo/Slack/ChatGPT (⌘V).
+Hoặc bấm **⬇ Tải ảnh vùng 2 ô ký** để lưu file PNG.
+
+![Vùng 2 ô ký](docs/images/6-signature-area.png)
+
+Nếu 2 ô ký nằm ở 2 trang khác nhau, app ghép thành 1 ảnh (trang trước ở trên).
+
+### 2.7 Cài đặt
+
+![Cài đặt](docs/images/5-settings.png)
+
+- **Tự cập nhật khi mở app**: mặc định **tắt**. Bật thì chỉ kiểm tra lúc bấm đúp “Mở”, tối đa 1 lần / 24 giờ. Không có chương trình chạy ngầm.
+- **Nhật ký (log)**: hiện số file, dung lượng, ngày cũ nhất. Tự xóa log cũ hơn **30 ngày**.
+  - **⬇ Xuất log gửi hỗ trợ**: tải file `.zip` log 7 ngày gần nhất để gửi dev khi app lỗi.
+  - **🗑 Xóa toàn bộ log**: có hỏi lại trước khi xóa. **Không** xóa lịch sử.
+
+![Xác nhận xóa log](docs/images/5b-settings-delete-log.png)
+
+Thanh vàng dưới cùng luôn nhắc: *“Làm xong nhớ bấm đúp ‘Tắt PURE eContract’ trên Desktop để tắt hẳn app.”*
 
 ---
 
-## Màn hình 5 – Cài đặt
+## 3. Cài đặt lần đầu trên MacBook M2
 
-```
-┌──────────────────────────────────────────────────────────────────────┐
-│  PURE Auto eContract                [ Xử lý ] [ Lịch sử ] [ ⚙ Cài đặt ]│
-├──────────────────────────────────────────────────────────────────────┤
-│  CẬP NHẬT                                                            │
-│  Phiên bản hiện tại: v1.0.0                                          │
-│  [  ] Tự cập nhật khi mở app (tối đa 1 lần / 24 giờ)                 │
-│                                                                      │
-│  NHẬT KÝ (LOG)                                                       │
-│  12 file · 3,4 MB · cũ nhất 21/11/2026                               │
-│  Tự xóa log cũ hơn 30 ngày.                                          │
-│  [ ⬇ Xuất log gửi hỗ trợ ]   [ 🗑 Xóa toàn bộ log ]                  │
-└──────────────────────────────────────────────────────────────────────┘
+Chỉ làm **1 lần** cho mỗi máy, khoảng 15–20 phút. Cần Internet và mật khẩu đăng nhập máy Mac.
+
+### Bước 1 – Mở Terminal
+
+Bấm `⌘ Command` + `Space`, gõ **Terminal**, bấm `Enter`. Một cửa sổ chữ trắng/đen hiện ra.
+Ở các bước dưới, **copy từng dòng lệnh**, dán vào Terminal (`⌘V`) rồi bấm `Enter`.
+
+### Bước 2 – Cài Git
+
+```bash
+xcode-select --install
 ```
 
-Bấm **🗑 Xóa toàn bộ log** → hỏi lại:
+Một hộp thoại hiện ra → bấm **Install** (Cài đặt) → **Agree** → chờ 5–10 phút tới khi báo xong.
+Nếu báo *“command line tools are already installed”* là máy đã có sẵn, sang bước tiếp.
 
-```
-        ┌──────────────────────────────────────────────┐
-        │  Xóa toàn bộ 12 file log (3,4 MB)?           │
-        │  Không khôi phục được. Lịch sử hợp đồng      │
-        │  KHÔNG bị xóa.                               │
-        │                                              │
-        │              [ Hủy ]   [ Xóa ]               │
-        └──────────────────────────────────────────────┘
+Kiểm tra:
+
+```bash
+git --version
 ```
 
-- Log nằm ở `data/logs/app-YYYY-MM-DD.log`, mỗi dòng là 1 sự kiện dạng JSON, **không chứa CCCD, email, tên**.
-- Xóa log không ảnh hưởng Lịch sử.
+Thấy dạng `git version 2.x.x` là được.
+
+### Bước 3 – Cấu hình Git
+
+Thay tên và email của bạn vào:
+
+```bash
+git config --global user.name "Ten Cua Ban"
+git config --global user.email "email-cua-ban@pure.vn"
+```
+
+### Bước 4 – Cài Docker Desktop
+
+1. Vào **https://www.docker.com/products/docker-desktop/** → bấm **Download for Mac – Apple Silicon**
+   (máy M1/M2/M3/M4 đều chọn **Apple Silicon**, không chọn Intel).
+2. Mở file `Docker.dmg` vừa tải → kéo biểu tượng **Docker** vào thư mục **Applications**.
+3. Mở **Docker** trong Applications → bấm **Accept** điều khoản → có thể bấm **Skip** phần đăng nhập/khảo sát.
+4. Chờ biểu tượng cá voi 🐳 trên thanh menu đứng yên là xong.
+
+> Docker Desktop miễn phí cho công ty **dưới 250 nhân viên và dưới 10 triệu USD doanh thu/năm**.
+> Lớn hơn thì cần mua bản quyền – PURE tự xác nhận.
+
+### Bước 5 – Tải app về máy
+
+```bash
+cd ~/Documents
+git clone https://github.com/MarcuXNg/PURE-Auto-eContract.git
+```
+
+App nằm ở thư mục **Documents › PURE-Auto-eContract**.
+
+### Bước 6 – Tạo nút bấm trên Desktop
+
+1. Mở **Finder** → **Documents** → **PURE-Auto-eContract** → **scripts**.
+2. **Chuột phải** vào **`Cài lối tắt Desktop.command`** → chọn **Mở (Open)**.
+3. Lần đầu macOS có thể cảnh báo *“không thể xác minh nhà phát triển”*:
+   - Bấm **Mở / Open** nếu có nút đó, **hoặc**
+   - Vào **System Settings › Privacy & Security**, kéo xuống, bấm **Open Anyway**, rồi làm lại bước 2.
+4. Xong, trên Desktop có 3 nút:
+
+| Nút | Dùng khi |
+|---|---|
+| **Mở PURE eContract** | Bắt đầu làm việc |
+| **Tắt PURE eContract** | Làm xong |
+| **Cập nhật** | Muốn lên bản mới |
+
+### Bước 7 – Mở app lần đầu
+
+Bấm đúp **Mở PURE eContract** trên Desktop. Lần đầu app tự tải về (1–3 phút), rồi trình duyệt tự mở
+**http://localhost:3000**. Từ lần sau chỉ mất vài giây.
 
 ---
 
-## Cài đặt & chạy
+## 4. Dùng hằng ngày
 
-> Chưa viết – chờ chốt phương án chạy (Node.js trực tiếp hay Docker).
-> Sẽ gồm: cài Git, cấu hình Git, clone code, cài đặt trên Mac M2, chạy app, mở http://localhost:3000.
+1. Bấm đúp **Mở PURE eContract** trên Desktop → trình duyệt tự mở app.
+   (Nếu không tự mở: mở Safari/Chrome, gõ **localhost:3000**.)
+2. Trên Google Docs: **File › Download › PDF Document (.pdf)**.
+3. Kéo file PDF vào app → soát, sửa, kéo ô ký nếu cần → **Xem lại bản cuối**.
+4. Copy từng dòng sang MobiFone eContract, đặt 2 ô ký theo vị trí app chỉ.
+5. Tick **“Tôi đã soát”** → **✅ Đã tạo xong**.
+6. Làm xong cả ngày: bấm đúp **Tắt PURE eContract** → app và Docker Desktop tắt hẳn, không còn chạy ngầm.
+
+---
+
+## 5. Cập nhật app
+
+- **Cách 1 – bấm tay:** tắt app, bấm đúp **Cập nhật** trên Desktop. Cửa sổ báo `Đã cập nhật: 0.1.0 → 0.2.0`
+  hoặc `Bạn đang dùng bản mới nhất`.
+- **Cách 2 – tự động:** vào **⚙ Cài đặt** → bật **Tự cập nhật khi mở app**. Lúc bấm “Mở”, nếu đã quá 24 giờ
+  từ lần kiểm tra trước, app tự tải bản mới. Không có gì chạy ngầm ngoài lúc đó.
+
+Lịch sử, cài đặt và log **không mất** khi cập nhật.
+
+---
+
+## 6. Dữ liệu cá nhân & bảo mật
+
+| Dữ liệu | Lưu ở đâu | Lưu bao lâu |
+|---|---|---|
+| File PDF | **Không lưu.** Chỉ nằm trong RAM lúc đọc, xóa ngay sau đó | 0 |
+| CCCD đầy đủ, email | **Không lưu** ở đâu cả | 0 |
+| Lịch sử (tên hợp đồng, tên đối tác, tên file, **4 số cuối CCCD**) | `data/history.db` trên máy | 12 tháng |
+| Log kỹ thuật (thời gian, bước xử lý, mã lỗi, tên file) | `data/logs/app-YYYY-MM-DD.log` | 30 ngày |
+| Cài đặt | `data/settings.json` | – |
+
+- App chỉ mở được trên chính máy đó (`127.0.0.1`), máy khác trong mạng **không** truy cập được.
+- App **không gửi dữ liệu đi đâu**. Không có thống kê, không kết nối MobiFone.
+- Thư mục `data/` không bao giờ được đưa lên GitHub (đã chặn trong `.gitignore`).
+- Repo có chặn commit file PDF ngoài `test/fixtures/` (chỉ chứa hợp đồng **giả**).
+
+---
+
+## 7. Lỗi thường gặp
+
+| Hiện tượng | Cách xử lý |
+|---|---|
+| “Chưa cài Docker Desktop” | Làm lại [Bước 4](#bước-4--cài-docker-desktop). |
+| “Docker chưa bật được sau 90 giây” | Mở **Docker** trong Applications, chờ cá voi 🐳 đứng yên, bấm “Mở” lại. |
+| “Cổng 3000 đang bị chương trình khác dùng” | Tắt chương trình đó, hoặc khởi động lại máy rồi bấm “Mở”. |
+| macOS chặn file `.command` | **Chuột phải › Mở**, hoặc **System Settings › Privacy & Security › Open Anyway**. |
+| Trình duyệt không tự mở | Tự gõ **localhost:3000** vào Safari/Chrome. |
+| Trang báo “Không kết nối được app” | Bấm đúp **Tắt** rồi **Mở** lại. |
+| App lỗi lạ | **⚙ Cài đặt › Xuất log gửi hỗ trợ**, gửi file zip cho dev. |
+
+---
+
+## 8. Dành cho dev
+
+**Công nghệ:** Node 24 (Docker) / ≥20 (dev) · TypeScript · Fastify 5 · React 19 + Vite · pdfjs-dist · pdf-lib · zod 4 ·
+better-sqlite3 · pino · Vitest · Playwright (**chỉ để test giao diện và chụp ảnh README**, không có trong image).
+
+```
+shared/   zod schema + quy tắc kiểm tra dùng chung (CCCD luôn là string)
+server/   Fastify API: /api/extract, /api/history, /api/settings, /api/logs
+web/      React UI: Upload, Kết quả, Xem lại, Lịch sử, Cài đặt
+scripts/  File bấm đúp cho nhân viên + tạo PDF mẫu giả
+test/     fixtures (PDF GIẢ) + e2e UI flow
+docs/     thiết kế, kế hoạch, sơ đồ, ảnh chụp
+```
+
+```bash
+npm install
+npm run dev            # server :3000 + Vite :5173 (mở http://127.0.0.1:5173)
+npm test               # unit + API tests (gồm test log không chứa CCCD/email/tên)
+npm run build && npm start
+npm run test:ui        # cần app đang chạy ở :3000
+npm run screenshots    # chụp lại ảnh cho README
+npm run sample-pdf     # tạo lại test/fixtures/hop-dong-mau-GIA.pdf
+
+# Build image tại chỗ thay vì pull từ GHCR
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
+```
+
+**Phát hành bản mới:**
+
+```bash
+npm version patch            # hoặc minor
+git push --follow-tags       # tag v* → GitHub Actions build arm64 → ghcr.io/marcuxng/pure-auto-econtract
+```
+
+Lần phát hành đầu: vào **GitHub › Packages › pure-auto-econtract › Package settings** → đặt **Public**,
+để máy nhân viên tải được mà không cần đăng nhập.
+
+**Còn lại** (cần PDF hợp đồng mẫu – xem [kế hoạch](docs/superpowers/plans/2026-12-21-pure-auto-econtract-plan.md)):
+đọc dữ liệu thật bằng pdfjs + OCR tiếng Việt (giai đoạn 7), tự tìm ô ký theo “ĐẠI DIỆN BÊN A/B” (giai đoạn 8),
+bộ test độ chính xác (giai đoạn 10), nghiệm thu trên máy thật (giai đoạn 11).

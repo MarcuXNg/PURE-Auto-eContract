@@ -1,0 +1,272 @@
+import { useState } from "react";
+import {
+  hasErrors,
+  maskCccd,
+  normalizeBrand,
+  normalizeCccd,
+  normalizeMonth,
+  toTitleVi,
+  toUpperVi,
+  type Issue,
+  type IssueTarget,
+  type Rect,
+  type SignatureBox,
+  type Source,
+} from "@pure/shared";
+import { PdfPreview } from "../components/PdfPreview";
+import { FieldRow, statusOf } from "../components/FieldRow";
+import { CopyButton } from "../components/CopyButton";
+import { SignatureShot } from "../components/SignatureShot";
+import { boxDescription, copyAllText, documentName, editedTargets, issuesFor, nameAscii, type Form, type Session } from "../lib/form";
+
+export function ResultScreen(props: {
+  session: Session;
+  onChange: (form: Form) => void;
+  onPickCccd: (value: string) => void;
+  onReview: () => void;
+  onReset: () => void;
+}) {
+  const { session, onChange } = props;
+  const { form, result } = session;
+  const [page, setPage] = useState(result.signatures.koc.page);
+  const [highlight, setHighlight] = useState<(Rect & { page: number }) | null>(null);
+  const [revealCccd, setRevealCccd] = useState(false);
+  const [pickCccd, setPickCccd] = useState(!form.cccd && !!result.fields.cccd.candidates?.length);
+
+  const issues = issuesFor(session);
+  const edited = editedTargets(session);
+  const errors = issues.filter((i) => i.level === "error");
+  const of = (t: IssueTarget): Issue[] => issues.filter((i) => i.target === t);
+  const st = (t: IssueTarget, key?: keyof typeof result.fields) =>
+    statusOf({ issues: of(t), edited: edited.includes(t), confidence: key ? result.fields[key].confidence : undefined });
+  const note = (key: keyof typeof result.fields, t: IssueTarget) =>
+    edited.includes(t) ? undefined : result.fields[key].note;
+
+  const set = (patch: Partial<Form>) => onChange({ ...form, ...patch });
+  const showSource = (s: Source) => {
+    setPage(s.page);
+    setHighlight({ ...s.bbox, page: s.page });
+  };
+  const setBox = (which: "koc" | "company", box: SignatureBox) =>
+    set({ signatures: { ...form.signatures, [which]: box } });
+
+  const cccdIssues = pickCccd ? [] : of("cccd");
+
+  return (
+    <div className="result">
+      <div className="file-bar">
+        <span>
+          📄 <strong>{session.file.name}</strong> · {result.pageCount} trang
+        </span>
+        <button type="button" onClick={props.onReset}>
+          Đổi file khác
+        </button>
+      </div>
+      {result.mock && (
+        <div className="alert alert-mock">
+          ⚠ <strong>BẢN THỬ GIAO DIỆN</strong> – thông tin bên phải là <strong>DỮ LIỆU GIẢ</strong>, không đọc từ PDF
+          của bạn. Không dùng để tạo hợp đồng thật.
+        </div>
+      )}
+      {errors.length || pickCccd ? (
+        <div className="alert alert-error">
+          ⛔ Còn {errors.length + (pickCccd ? 1 : 0)} mục cần kiểm tra trước khi tạo hợp đồng
+        </div>
+      ) : (
+        <div className="alert alert-ok">✅ Dữ liệu hợp lệ – bấm “Xem lại bản cuối” để soát lần cuối</div>
+      )}
+      {result.ocr && <div className="alert alert-warning">⚠ PDF dạng ảnh scan – app đọc bằng OCR, soát kỹ từng dòng.</div>}
+
+      <div className="columns">
+        <PdfPreview
+          doc={session.doc}
+          pages={result.pages}
+          page={page}
+          onPage={(n) => {
+            setPage(n);
+            setHighlight(null);
+          }}
+          boxes={form.signatures}
+          editable
+          onBoxChange={setBox}
+          highlight={highlight}
+          edited={{ koc: edited.includes("signatureKoc"), company: edited.includes("signatureCompany") }}
+          footer={<SignatureShot doc={session.doc} boxes={form.signatures} fileBase={documentName(form)} />}
+        />
+
+        <div className="panel">
+          <h3>Thông tin copy sang MobiFone</h3>
+
+          <FieldRow label="Tên hợp đồng" copyValue={documentName(form)}>
+            <div className="computed">{documentName(form)}</div>
+            <div className="subfields">
+              <label>
+                Tên không dấu
+                <span className="with-copy">
+                  <input
+                    className={`input-${st("nameAscii")}`}
+                    value={nameAscii(form)}
+                    onChange={(e) => set({ nameAsciiOverride: e.target.value.toUpperCase().replace(/\s/g, "") })}
+                  />
+                  <CopyButton value={nameAscii(form)} label="" />
+                </span>
+              </label>
+              <label>
+                Nhãn hàng
+                <span className="with-copy">
+                  <input
+                    className={`input-${st("brand", "brand")}`}
+                    value={form.brand}
+                    placeholder="VD: AXE"
+                    onChange={(e) => set({ brand: e.target.value })}
+                    onFocus={() => result.fields.brand.source && showSource(result.fields.brand.source)}
+                  />
+                  <CopyButton value={normalizeBrand(form.brand)} label="" />
+                </span>
+              </label>
+              <label>
+                Tháng
+                <span className="with-copy">
+                  <span className="prefix">T</span>
+                  <input
+                    className={`input-${st("month", "month")}`}
+                    value={form.month}
+                    placeholder="11"
+                    inputMode="numeric"
+                    onChange={(e) => set({ month: e.target.value.replace(/^t/i, "") })}
+                    onFocus={() => result.fields.month.source && showSource(result.fields.month.source)}
+                  />
+                  <CopyButton value={normalizeMonth(form.month) ? `T${normalizeMonth(form.month)}` : ""} label="" />
+                </span>
+              </label>
+            </div>
+            {[...of("nameAscii"), ...of("brand"), ...of("month")].map((i) => (
+              <div key={i.message} className={`msg msg-${i.level}`}>
+                └ {i.message}
+              </div>
+            ))}
+            {note("month", "month") && <div className="msg msg-warning">└ Tháng: {note("month", "month")}</div>}
+          </FieldRow>
+
+          <FieldRow
+            label="Tên đối tác"
+            status={st("partnerName", "partnerName")}
+            issues={of("partnerName")}
+            note={note("partnerName", "partnerName")}
+            source={result.fields.partnerName.source}
+            onShowSource={showSource}
+          >
+            <input value={form.partnerName} onChange={(e) => set({ partnerName: e.target.value })} />
+            <div className="variants">
+              <div>
+                <span className="muted small">VIẾT HOA</span> <strong>{toUpperVi(form.partnerName)}</strong>
+                <CopyButton value={toUpperVi(form.partnerName)} />
+              </div>
+              <div>
+                <span className="muted small">Hoa chữ đầu</span> <strong>{toTitleVi(form.partnerName)}</strong>
+                <CopyButton value={toTitleVi(form.partnerName)} />
+              </div>
+            </div>
+          </FieldRow>
+
+          <FieldRow
+            label="Email"
+            status={st("email", "email")}
+            copyValue={form.email.trim()}
+            issues={of("email")}
+            note={note("email", "email")}
+            source={result.fields.email.source}
+            onShowSource={showSource}
+          >
+            <input type="email" value={form.email} onChange={(e) => set({ email: e.target.value })} />
+          </FieldRow>
+
+          <FieldRow
+            label="CCCD"
+            status={pickCccd ? "warning" : st("cccd", "cccd")}
+            copyValue={pickCccd ? undefined : normalizeCccd(form.cccd)}
+            issues={cccdIssues}
+            note={pickCccd ? result.fields.cccd.note : undefined}
+            source={pickCccd ? undefined : result.fields.cccd.candidates?.find((c) => c.value === normalizeCccd(form.cccd))?.source ?? result.fields.cccd.source}
+            onShowSource={showSource}
+          >
+            {pickCccd ? (
+              <div className="candidates">
+                {result.fields.cccd.candidates!.map((c) => (
+                  <label key={c.value} className="candidate">
+                    <input
+                      type="radio"
+                      name="cccd"
+                      onChange={() => {
+                        props.onPickCccd(c.value);
+                        setPickCccd(false);
+                        showSource(c.source);
+                      }}
+                    />
+                    <span className="mono">{maskCccd(c.value)}</span>
+                    <span className="muted small">– Trang {c.source.page}, {c.label}</span>
+                    <button type="button" className="link" onClick={() => showSource(c.source)}>
+                      Xem
+                    </button>
+                  </label>
+                ))}
+                <div className="muted small">→ Chọn số của KOC</div>
+              </div>
+            ) : (
+              <div className="cccd">
+                {revealCccd ? (
+                  <input
+                    className="mono"
+                    value={form.cccd}
+                    inputMode="numeric"
+                    onChange={(e) => set({ cccd: e.target.value })}
+                  />
+                ) : (
+                  <span className="mono">{maskCccd(form.cccd) || "—"}</span>
+                )}
+                <button type="button" className="link" onClick={() => setRevealCccd((r) => !r)}>
+                  {revealCccd ? "🙈 Ẩn" : "👁 Hiện / sửa"}
+                </button>
+                {!!result.fields.cccd.candidates?.length && (
+                  <button type="button" className="link" onClick={() => setPickCccd(true)}>
+                    Chọn lại
+                  </button>
+                )}
+              </div>
+            )}
+          </FieldRow>
+
+          <FieldRow label="Phương thức ký" copyValue="EKYC">
+            <strong>EKYC</strong>
+          </FieldRow>
+
+          <div className="sig-section">
+            <h4>Vị trí ô ký (đặt tay trên MobiFone)</h4>
+            {(["koc", "company"] as const).map((which) => {
+              const t = which === "koc" ? "signatureKoc" : "signatureCompany";
+              return (
+                <div key={which} className="sig-row">
+                  <button type="button" className="link" onClick={() => setPage(form.signatures[which].page)}>
+                    {which === "koc" ? "① KOC" : "② Công ty"}: {boxDescription(session, which)}
+                  </button>
+                  {of(t).map((i) => (
+                    <div key={i.message} className={`msg msg-${i.level}`}>
+                      └ {i.message}
+                    </div>
+                  ))}
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="actions">
+            <CopyButton value={copyAllText(session)} label="Copy tất cả" disabled={pickCccd || hasErrors(issues)} />
+            <button type="button" className="primary" disabled={pickCccd || hasErrors(issues)} onClick={props.onReview}>
+              Xem lại bản cuối ►
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

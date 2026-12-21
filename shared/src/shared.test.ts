@@ -1,0 +1,101 @@
+import { describe, expect, it } from "vitest";
+import {
+  buildDocumentName,
+  cccdLast4,
+  contractDataSchema,
+  maskCccd,
+  normalizeCccd,
+  normalizeMonth,
+  toContractNameAscii,
+  toSearchKey,
+  toTitleVi,
+  toUpperVi,
+  validateForm,
+  type FormValues,
+} from "./index.js";
+
+describe("names", () => {
+  it("builds upper and title case Vietnamese names", () => {
+    expect(toUpperVi("  má hồng   anh ")).toBe("MÁ HỒNG ANH");
+    expect(toTitleVi("MÁ HỒNG ANH")).toBe("Má Hồng Anh");
+    expect(toTitleVi("đặng thị ước")).toBe("Đặng Thị Ước");
+  });
+
+  it("builds the ascii name without family name", () => {
+    expect(toContractNameAscii("MÁ HỒNG ANH")).toBe("HONGANH");
+    expect(toContractNameAscii("Đỗ Đức Đạt")).toBe("DUCDAT");
+    expect(toContractNameAscii("Madonna")).toBe("MADONNA");
+  });
+
+  it("builds the document name like the user's example", () => {
+    expect(buildDocumentName({ nameAscii: "HONGANH", brand: "axe", month: "T11" })).toBe(
+      "PURE - HDDV - HONGANH - AXE T11",
+    );
+    expect(buildDocumentName({ nameAscii: "HONGANH", brand: "", month: "" })).toBe("PURE - HDDV - HONGANH");
+  });
+
+  it("normalizes months", () => {
+    expect(normalizeMonth("11")).toBe("11");
+    expect(normalizeMonth("t03")).toBe("3");
+    expect(normalizeMonth("13")).toBe("");
+    expect(normalizeMonth("abc")).toBe("");
+  });
+
+  it("search key ignores case and diacritics", () => {
+    expect(toSearchKey("Má Hồng Anh")).toBe("ma hong anh");
+  });
+});
+
+describe("cccd", () => {
+  it("keeps leading zeros as a string", () => {
+    expect(normalizeCccd("001 234.567-890")).toBe("001234567890");
+    expect(cccdLast4("001234567890")).toBe("7890");
+    expect(maskCccd("001234567890")).toBe("0012••••7890");
+  });
+
+  it("rejects a numeric cccd in the output schema", () => {
+    const base = { document_name: "x", partner_name: "A", email: "a@b.co", signing_method: "EKYC" };
+    expect(contractDataSchema.safeParse({ ...base, cccd: "001234567890" }).success).toBe(true);
+    expect(contractDataSchema.safeParse({ ...base, cccd: 1234567890 }).success).toBe(false);
+  });
+});
+
+describe("validateForm", () => {
+  const page = { width: 595, height: 842 };
+  const box = (x: number) => ({ page: 1, x, y: 500, w: 160, h: 70, anchor: "A", found: true });
+  const valid: FormValues = {
+    partnerName: "MÁ HỒNG ANH",
+    email: "example@gmail.com",
+    cccd: "001234567890",
+    nameAscii: "HONGANH",
+    brand: "AXE",
+    month: "11",
+    signatures: { koc: box(360), company: box(60) },
+  };
+
+  it("passes valid data", () => {
+    expect(validateForm(valid, [page])).toEqual([]);
+  });
+
+  it("blocks short cccd, bad email, missing brand", () => {
+    const issues = validateForm({ ...valid, cccd: "01234567", email: "levanc@gmail", brand: "" }, [page]);
+    const errors = issues.filter((i) => i.level === "error").map((i) => i.message);
+    expect(errors).toContain("CCCD phải đủ 12 số (đang có 8)");
+    expect(errors).toContain("Email sai định dạng");
+    expect(errors).toContain("Thiếu nhãn hàng");
+  });
+
+  it("warns on overlapping boxes and invalid province code", () => {
+    const issues = validateForm(
+      { ...valid, cccd: "999234567890", signatures: { koc: box(100), company: box(60) } },
+      [page],
+    );
+    expect(issues.every((i) => i.level === "warning")).toBe(true);
+    expect(issues).toHaveLength(2);
+  });
+
+  it("errors when a box is outside the page", () => {
+    const issues = validateForm({ ...valid, signatures: { koc: box(500), company: box(60) } }, [page]);
+    expect(issues).toContainEqual(expect.objectContaining({ target: "signatureKoc", level: "error" }));
+  });
+});

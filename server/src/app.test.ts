@@ -1,0 +1,151 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { PDFDocument } from "pdf-lib";
+import { buildApp, type App } from "./app.js";
+
+let dir: string;
+let ctx: App;
+
+async function makePdf(pages = 2): Promise<Buffer> {
+  const doc = await PDFDocument.create();
+  for (let i = 0; i < pages; i++) doc.addPage([595, 842]);
+  return Buffer.from(await doc.save());
+}
+
+function multipart(name: string, content: Buffer) {
+  const boundary = "----pure" + Math.random().toString(16).slice(2);
+  const head = `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="${name}"\r\nContent-Type: application/pdf\r\n\r\n`;
+  const payload = Buffer.concat([Buffer.from(head), content, Buffer.from(`\r\n--${boundary}--\r\n`)]);
+  return { payload, headers: { "content-type": `multipart/form-data; boundary=${boundary}` } };
+}
+
+function readAllLogs(): string {
+  const logDir = path.join(dir, "logs");
+  return fs
+    .readdirSync(logDir)
+    .map((f) => fs.readFileSync(path.join(logDir, f), "utf8"))
+    .join("\n");
+}
+
+const flush = () => new Promise((r) => setTimeout(r, 50));
+
+beforeEach(async () => {
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), "pure-test-"));
+  ctx = await buildApp({ dataDir: dir, webDir: null, version: "test", host: "127.0.0.1", port: 0 });
+});
+
+afterEach(async () => {
+  await ctx.app.close();
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+describe("api", () => {
+  it("health returns version", async () => {
+    const res = await ctx.app.inject({ url: "/health" });
+    expect(res.json()).toEqual({ ok: true, version: "test" });
+  });
+
+  it("extract reads page count and returns cccd candidates as strings", async () => {
+    const res = await ctx.app.inject({ method: "POST", url: "/api/extract", ...multipart("a.pdf", await makePdf(3)) });
+    expect(res.statusCode).toBe(200);
+    const body = res.json();
+    expect(body.pageCount).toBe(3);
+    expect(body.mock).toBe(true);
+    expect(body.signatures.koc.page).toBe(3);
+    for (const c of body.fields.cccd.candidates) expect(typeof c.value).toBe("string");
+    expect(body.fields.cccd.candidates[0].value).toBe("001234567890");
+  });
+
+  it("extract rejects a non-PDF file", async () => {
+    const res = await ctx.app.inject({
+      method: "POST",
+      url: "/api/extract",
+      ...multipart("a.pdf", Buffer.from("hello")),
+    });
+    expect(res.statusCode).toBe(422);
+    expect(res.json().error).toBe("NOT_PDF");
+  });
+
+  it("history stores only last 4 digits and searches without diacritics", async () => {
+    const entry = {
+      fileName: "a.pdf",
+      partnerName: "MÁ HỒNG ANH",
+      documentName: "PURE - HDDV - HONGANH - AXE T11",
+      cccdLast4: "7890",
+      editedFields: ["email"],
+    };
+    expect((await ctx.app.inject({ method: "POST", url: "/api/history", payload: entry })).statusCode).toBe(200);
+    const bad = await ctx.app.inject({
+      method: "POST",
+      url: "/api/history",
+      payload: { ...entry, cccdLast4: "001234567890" },
+    });
+    expect(bad.statusCode).toBe(400);
+    const list = (await ctx.app.inject({ url: "/api/history?q=hong%20anh" })).json();
+    expect(list).toHaveLength(1);
+    expect(list[0].cccdLast4).toBe("7890");
+  });
+
+  it("history prunes rows older than 12 months", () => {
+    const entry = { fileName: "a", partnerName: "A B", documentName: "x", cccdLast4: "1234", editedFields: [] };
+    const old = new Date();
+    old.setMonth(old.getMonth() - 13);
+    ctx.history.add(entry, old);
+    ctx.history.add(entry);
+    expect(ctx.history.list()).toHaveLength(1);
+  });
+
+  it("settings default to autoUpdate off and persist in the format the scripts read", async () => {
+    expect((await ctx.app.inject({ url: "/api/settings" })).json().autoUpdate).toBe(false);
+    await ctx.app.inject({ method: "PUT", url: "/api/settings", payload: { autoUpdate: true } });
+    expect(fs.readFileSync(path.join(dir, "settings.json"), "utf8")).toContain('"autoUpdate": true');
+  });
+
+  it("never logs a full CCCD, email or partner name", async () => {
+    await ctx.app.inject({ method: "POST", url: "/api/extract", ...multipart("a.pdf", await makePdf()) });
+    await ctx.app.inject({
+      method: "POST",
+      url: "/api/history",
+      payload: {
+        fileName: "a.pdf",
+        partnerName: "MÁ HỒNG ANH",
+        documentName: "PURE - HDDV - HONGANH - AXE T11",
+        cccdLast4: "7890",
+        editedFields: [],
+      },
+    });
+    await ctx.app.inject({ url: "/api/history?q=M%C3%81%20H%E1%BB%92NG" });
+    await flush();
+    const logs = readAllLogs();
+    expect(logs.length).toBeGreaterThan(0);
+    expect(logs).not.toMatch(/(?<!\d)\d{12}(?!\d)/);
+    expect(logs).not.toContain("example@gmail.com");
+    expect(logs).not.toContain("HỒNG");
+  });
+
+  it("deleting logs keeps history, and logging continues afterwards", async () => {
+    ctx.history.add({ fileName: "a", partnerName: "A B", documentName: "x", cccdLast4: "1234", editedFields: [] });
+    await ctx.app.inject({ url: "/health" });
+    ctx.app.log.info({ event: "x" });
+    await flush();
+    expect(ctx.logs.stats().files).toBe(1);
+    const res = (await ctx.app.inject({ method: "DELETE", url: "/api/logs" })).json();
+    expect(res.deleted).toBe(1);
+    expect(ctx.history.list()).toHaveLength(1);
+    ctx.app.log.info({ event: "after" });
+    await flush();
+    expect(ctx.logs.stats().files).toBe(1);
+  });
+
+  it("prunes log files older than 30 days and exports a zip", async () => {
+    fs.writeFileSync(path.join(dir, "logs", "app-2000-01-01.log"), "{}\n");
+    expect(ctx.logs.prune()).toBe(1);
+    ctx.app.log.info({ event: "x" });
+    await flush();
+    const res = await ctx.app.inject({ url: "/api/logs/export" });
+    expect(res.headers["content-type"]).toBe("application/zip");
+    expect(res.rawPayload.subarray(0, 2).toString()).toBe("PK");
+  });
+});

@@ -1,0 +1,159 @@
+// End-to-end UI check + README screenshots.
+// Needs the app running at BASE_URL (default http://127.0.0.1:3000).
+// Usage: node test/e2e/ui-flow.mjs [--screenshots]
+import assert from "node:assert/strict";
+import { chromium } from "playwright";
+
+const BASE = process.env.BASE_URL ?? "http://127.0.0.1:3000";
+const SHOTS = process.argv.includes("--screenshots");
+const PDF = "test/fixtures/hop-dong-mau-GIA.pdf";
+
+const browser = await chromium.launch();
+const ctx = await browser.newContext({ viewport: { width: 1360, height: 900 }, deviceScaleFactor: 2, locale: "vi-VN" });
+await ctx.grantPermissions(["clipboard-read", "clipboard-write"], { origin: BASE });
+const page = await ctx.newPage();
+const shot = async (name, top = false) => {
+  if (!SHOTS) return;
+  if (top) await page.evaluate(() => window.scrollTo(0, 0));
+  await page.screenshot({ path: `docs/images/${name}.png` });
+};
+const clipboard = () => page.evaluate(() => navigator.clipboard.readText());
+const step = (s) => console.log("✓", s);
+
+await page.goto(BASE);
+await page.getByText("Kéo thả file PDF hợp đồng vào đây").waitFor();
+await shot("1-upload");
+step("upload screen");
+
+// Upload a fake contract
+await page.locator('input[type="file"]').setInputFiles(PDF);
+await page.getByText("Thông tin copy sang MobiFone").waitFor();
+await page.waitForTimeout(800); // let pdf.js paint
+await shot("2a-result-pick-cccd");
+step("result screen loads");
+
+// Must pick a CCCD candidate before continuing
+assert.equal(await page.getByRole("button", { name: "Xem lại bản cuối ►" }).isDisabled(), true);
+await page.locator(".candidate").first().locator('input[type="radio"]').click();
+step("cccd candidate picked");
+
+// Copy the contract name and the CCCD (must keep the leading zero, full 12 digits)
+await page.locator(".field").filter({ hasText: "Tên hợp đồng" }).getByRole("button", { name: /Copy/ }).first().click();
+assert.equal(await clipboard(), "PURE - HDDV - HONGANH - AXE T11");
+await page.locator(".field").filter({ hasText: "CCCD" }).getByRole("button", { name: /Copy/ }).click();
+assert.equal(await clipboard(), "001234567890");
+const sub = (label) => page.locator(".subfields label").filter({ hasText: label }).getByRole("button");
+await sub("Tên không dấu").click();
+assert.equal(await clipboard(), "HONGANH");
+await sub("Nhãn hàng").click();
+assert.equal(await clipboard(), "AXE");
+await sub("Tháng").click();
+assert.equal(await clipboard(), "T11");
+step("copy buttons copy exact values (CCCD keeps leading zero, sub-parts of the name)");
+
+// Click source link -> highlight appears
+await page.locator(".field").filter({ hasText: "Email" }).locator(".source-link").click();
+await page.locator(".highlight").waitFor();
+await page.waitForTimeout(500);
+await shot("2b-result-source-highlight");
+step("source highlight");
+
+// Errors block: bad email + short CCCD
+await page.locator('input[type="email"]').fill("levanc@gmail");
+await page.getByRole("button", { name: "👁 Hiện / sửa" }).click();
+await page.locator(".cccd input").fill("01234567");
+await page.getByText("Email sai định dạng").waitFor();
+await page.getByText("CCCD phải đủ 12 số (đang có 8)").waitFor();
+assert.equal(await page.getByRole("button", { name: "Xem lại bản cuối ►" }).isDisabled(), true);
+await page.waitForTimeout(300);
+await shot("2c-result-errors");
+step("errors block the review step");
+
+// Fix: correct email, full CCCD
+await page.locator('input[type="email"]').fill("levanc@gmail.com");
+await page.locator(".cccd input").fill("001234567899");
+// Brand edit updates document name live
+await page.getByPlaceholder("VD: AXE").fill("dove");
+await page.locator(".computed").filter({ hasText: "PURE - HDDV - HONGANH - DOVE T11" }).waitFor();
+step("document name updates live");
+
+// Go to the signature page, then drag the company signature box down a bit
+await page.locator(".sig-row button").first().click();
+const box = page.locator(".sigbox").nth(1);
+const bb = await box.boundingBox();
+await page.mouse.move(bb.x + 20, bb.y + 10);
+await page.mouse.down();
+await page.mouse.move(bb.x + 20, bb.y + 40, { steps: 5 });
+await page.mouse.up();
+await page.getByText("bạn đã kéo lại vị trí").waitFor();
+step("signature box drag");
+
+await page.getByRole("button", { name: "Xem lại bản cuối ►" }).click();
+await page.getByText("Thông tin cuối cùng").waitFor();
+await page.waitForTimeout(800);
+await shot("3-review", true);
+assert.equal(await page.getByRole("button", { name: "✅ Đã tạo xong" }).isDisabled(), true);
+await page.getByText("Tôi đã soát thông tin và vị trí ký").click();
+await page.getByText("cũ: example@gmail.com").waitFor();
+await page.getByText("cũ: 0012••••7890 (12 số)").waitFor();
+step("review shows old -> new and requires the tick");
+
+// Back keeps edits
+await page.getByRole("button", { name: "◄ Quay lại sửa" }).click();
+assert.equal(await page.locator('input[type="email"]').inputValue(), "levanc@gmail.com");
+await page.getByRole("button", { name: "Xem lại bản cuối ►" }).click();
+await page.getByText("Tôi đã soát thông tin và vị trí ký").click();
+step("back to edit keeps changes");
+
+// Copy all: fixed format for pasting into other tools
+await page.locator(".actions").getByRole("button", { name: /Copy tất cả/ }).click();
+const all = await clipboard();
+assert.match(all, /^- Tên tài liệu: PURE - HDDV - HONGANH - DOVE T11$/m);
+assert.match(all, /^ {3}\+ CMT\/CCCD\/Số hộ chiếu: 001234567899$/m);
+assert.match(all, /^ {3}\+ Loại ký: EKYC$/m);
+assert.match(all, /^- Người ký 2 \(Công ty – Bên A\):$/m);
+step("copy all uses the 'Tên tài liệu / Người ký' format");
+
+// Screenshot of the two signature boxes goes to the clipboard as an image
+await page.getByRole("button", { name: "📷 Copy ảnh vùng 2 ô ký" }).click();
+await page.getByRole("button", { name: "Đã copy ảnh ✓" }).waitFor();
+const types = await page.evaluate(async () => (await navigator.clipboard.read())[0].types);
+assert.ok(types.includes("image/png"));
+if (SHOTS) {
+  const b64 = await page.evaluate(async () => {
+    const blob = await (await navigator.clipboard.read())[0].getType("image/png");
+    const buf = new Uint8Array(await blob.arrayBuffer());
+    let s = "";
+    for (const c of buf) s += String.fromCharCode(c);
+    return btoa(s);
+  });
+  (await import("node:fs")).writeFileSync("docs/images/6-signature-area.png", Buffer.from(b64, "base64"));
+}
+step("signature area image copied to clipboard");
+
+await page.getByRole("button", { name: "✅ Đã tạo xong" }).click();
+await page.getByText("Đã lưu vào lịch sử").waitFor();
+step("done saves history");
+
+await page.getByRole("button", { name: "Lịch sử" }).click();
+await page.getByText("PURE - HDDV - HONGANH - DOVE T11").first().waitFor();
+await page.getByPlaceholder("🔍 Tìm theo tên đối tác…").fill("hong anh");
+await page.waitForTimeout(400);
+assert.ok((await page.locator("tbody tr").count()) >= 1);
+assert.equal(await page.locator("tbody").getByText(/\d{12}/).count(), 0);
+await shot("4-history");
+step("history search, no full CCCD shown");
+
+await page.getByRole("button", { name: "⚙ Cài đặt" }).click();
+await page.getByText("Nhật ký (log)").waitFor();
+await page.waitForTimeout(300);
+await shot("5-settings");
+await page.getByRole("button", { name: "🗑 Xóa toàn bộ log" }).click();
+await page.getByText("Lịch sử hợp đồng").waitFor();
+await shot("5b-settings-delete-log");
+await page.getByRole("button", { name: "Xóa", exact: true }).click();
+await page.getByText(/Đã xóa \d+ file log/).waitFor();
+step("delete logs with confirmation");
+
+await browser.close();
+console.log("\nUI flow OK");

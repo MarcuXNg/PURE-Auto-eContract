@@ -1,0 +1,129 @@
+import { useEffect, useRef, useState, type PointerEvent as RPointerEvent, type ReactNode } from "react";
+import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
+import type { Rect, SignatureBox } from "@pure/shared";
+import { COLORS } from "../lib/pdf";
+
+type Which = "koc" | "company";
+
+const BASE_WIDTH = 460;
+
+export function PdfPreview(props: {
+  doc: PDFDocumentProxy;
+  pages: { width: number; height: number }[];
+  page: number;
+  onPage: (n: number) => void;
+  boxes: { koc: SignatureBox; company: SignatureBox };
+  editable: boolean;
+  onBoxChange?: (which: Which, box: SignatureBox) => void;
+  highlight?: (Rect & { page: number }) | null;
+  edited?: { koc: boolean; company: boolean };
+  footer?: ReactNode;
+}) {
+  const { doc, pages, page, onPage, boxes, editable, onBoxChange, highlight, edited } = props;
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [zoom, setZoom] = useState(1);
+  const size = pages[page - 1] ?? pages[0]!;
+  const scale = (BASE_WIDTH * zoom) / size.width;
+
+  useEffect(() => {
+    let task: RenderTask | null = null;
+    let cancelled = false;
+    (async () => {
+      const p = await doc.getPage(page);
+      if (cancelled || !canvasRef.current) return;
+      const dpr = window.devicePixelRatio || 1;
+      const vp = p.getViewport({ scale: scale * dpr });
+      const canvas = canvasRef.current;
+      canvas.width = Math.floor(vp.width);
+      canvas.height = Math.floor(vp.height);
+      canvas.style.width = `${vp.width / dpr}px`;
+      canvas.style.height = `${vp.height / dpr}px`;
+      task = p.render({ canvas, viewport: vp });
+      await task.promise.catch(() => undefined);
+    })();
+    return () => {
+      cancelled = true;
+      task?.cancel();
+    };
+  }, [doc, page, scale]);
+
+  const drag = useRef<{ which: Which; startX: number; startY: number; box: SignatureBox } | null>(null);
+
+  const onPointerDown = (which: Which) => (e: RPointerEvent<HTMLDivElement>) => {
+    if (!editable) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    drag.current = { which, startX: e.clientX, startY: e.clientY, box: boxes[which] };
+  };
+  const onPointerMove = (e: RPointerEvent<HTMLDivElement>) => {
+    const d = drag.current;
+    if (!d || !onBoxChange) return;
+    const dx = (e.clientX - d.startX) / scale;
+    const dy = (e.clientY - d.startY) / scale;
+    const x = Math.min(Math.max(d.box.x + dx, 0), size.width - d.box.w);
+    const y = Math.min(Math.max(d.box.y + dy, 0), size.height - d.box.h);
+    onBoxChange(d.which, { ...d.box, x, y });
+  };
+  const onPointerUp = () => {
+    drag.current = null;
+  };
+
+  const style = (r: Rect) => ({
+    left: r.x * scale,
+    top: r.y * scale,
+    width: r.w * scale,
+    height: r.h * scale,
+  });
+
+  return (
+    <div className="preview">
+      <div className="preview-toolbar">
+        <button type="button" disabled={page <= 1} onClick={() => onPage(page - 1)}>
+          ◄
+        </button>
+        <span>
+          Trang {page} / {pages.length}
+        </span>
+        <button type="button" disabled={page >= pages.length} onClick={() => onPage(page + 1)}>
+          ►
+        </button>
+        <span className="spacer" />
+        <button type="button" onClick={() => setZoom((z) => Math.max(0.6, z - 0.2))}>
+          🔍−
+        </button>
+        <button type="button" onClick={() => setZoom((z) => Math.min(2.4, z + 0.2))}>
+          🔍+
+        </button>
+      </div>
+      <div className="preview-scroll">
+        <div className="page" style={{ width: size.width * scale, height: size.height * scale }}>
+          <canvas ref={canvasRef} />
+          {highlight && highlight.page === page && <div className="highlight" style={style(highlight)} />}
+          {(["koc", "company"] as const).map((which) => {
+            const b = boxes[which];
+            if (b.page !== page) return null;
+            return (
+              <div
+                key={which}
+                className={`sigbox ${editable ? "draggable" : ""}`}
+                style={{ ...style(b), borderColor: COLORS[which], color: COLORS[which] }}
+                onPointerDown={onPointerDown(which)}
+                onPointerMove={onPointerMove}
+                onPointerUp={onPointerUp}
+                title={editable ? "Kéo để chỉnh vị trí" : undefined}
+              >
+                <strong>{which === "koc" ? "①" : "②"}</strong> {which === "koc" ? "KOC" : "Công ty"}
+                {edited?.[which] ? " ✏️" : ""}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+      <div className="legend">
+        <span style={{ color: COLORS.koc }}>■ ① KOC ký</span>
+        <span style={{ color: COLORS.company }}>■ ② Công ty ký</span>
+        {editable && <span className="muted">Ô sai chỗ? Kéo ô để chỉnh lại.</span>}
+      </div>
+      {props.footer}
+    </div>
+  );
+}
