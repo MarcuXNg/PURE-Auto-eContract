@@ -32,6 +32,8 @@ export const api = {
   addHistory: (entry: HistoryInput) => call<HistoryEntry>("/api/history", json("POST", entry)),
   settings: () => call<Settings & { version: string }>("/api/settings"),
   saveSettings: (s: Settings) => call<Settings & { version: string }>("/api/settings", json("PUT", s)),
+  checkUpdate: () =>
+    call<{ current: string; latest: string | null; updateAvailable: boolean; error?: string }>("/api/update/check"),
   logStats: () => call<LogStats>("/api/logs/stats"),
   clearLogs: () => call<{ deleted: number; stats: LogStats }>("/api/logs", { method: "DELETE" }),
 };

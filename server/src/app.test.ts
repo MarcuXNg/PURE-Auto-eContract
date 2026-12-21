@@ -4,6 +4,7 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { PDFDocument, degrees } from "pdf-lib";
 import { buildApp, type App } from "./app.js";
+import { checkForUpdate, latestVersion } from "./update.js";
 
 let dir: string;
 let ctx: App;
@@ -171,5 +172,32 @@ describe("api", () => {
     const res = await ctx.app.inject({ url: "/api/logs/export" });
     expect(res.headers["content-type"]).toBe("application/zip");
     expect(res.rawPayload.subarray(0, 2).toString()).toBe("PK");
+  });
+});
+
+describe("update check", () => {
+  const fakeFetch = (tags: string[]) =>
+    (async (url: string | URL | Request) =>
+      String(url).includes("/token")
+        ? new Response(JSON.stringify({ token: "t" }))
+        : new Response(JSON.stringify({ tags }))) as typeof fetch;
+
+  it("picks the highest semver tag", () => {
+    expect(latestVersion(["latest", "0.1.0", "0.10.0", "0.2.3", "sha-abc"])).toBe("0.10.0");
+  });
+
+  it("reports a newer version", async () => {
+    expect(await checkForUpdate("0.1.0", fakeFetch(["0.1.0", "0.2.0", "latest"]))).toMatchObject({
+      latest: "0.2.0",
+      updateAvailable: true,
+    });
+    expect((await checkForUpdate("0.2.0", fakeFetch(["0.1.0", "0.2.0"]))).updateAvailable).toBe(false);
+  });
+
+  it("fails softly when offline", async () => {
+    const offline = (async () => {
+      throw new Error("offline");
+    }) as typeof fetch;
+    expect(await checkForUpdate("0.1.0", offline)).toMatchObject({ updateAvailable: false, latest: null });
   });
 });

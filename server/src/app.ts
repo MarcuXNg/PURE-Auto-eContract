@@ -11,6 +11,7 @@ import { ExtractError, extractContract } from "./extract.js";
 import { HistoryStore } from "./history.js";
 import { LogStore, localDate } from "./logs.js";
 import { SettingsStore } from "./settings.js";
+import { checkForUpdate } from "./update.js";
 
 const LOCAL_NAMES = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
@@ -35,7 +36,10 @@ export interface App {
   settings: SettingsStore;
 }
 
-export async function buildApp(config: AppConfig, opts: { logToStdout?: boolean } = {}): Promise<App> {
+export async function buildApp(
+  config: AppConfig,
+  opts: { logToStdout?: boolean; fetchImpl?: typeof fetch } = {},
+): Promise<App> {
   const logs = new LogStore(path.join(config.dataDir, "logs"));
   const history = new HistoryStore(path.join(config.dataDir, "history.db"));
   const settings = new SettingsStore(path.join(config.dataDir, "settings.json"));
@@ -129,6 +133,12 @@ export async function buildApp(config: AppConfig, opts: { logToStdout?: boolean 
     const saved = settings.write(parsed.data);
     app.log.info({ event: "settings", autoUpdate: saved.autoUpdate });
     return { ...saved, version: config.version };
+  });
+
+  app.get("/api/update/check", async () => {
+    const result = await checkForUpdate(config.version, opts.fetchImpl);
+    app.log.info({ event: "update_check", latest: result.latest, available: result.updateAvailable, error: !!result.error });
+    return result;
   });
 
   app.get("/api/logs/stats", async () => logs.stats());

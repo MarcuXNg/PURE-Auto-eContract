@@ -180,6 +180,9 @@ Nếu 2 ô ký nằm ở 2 trang khác nhau, app ghép thành 1 ảnh (trang tr�
 
 ![Cài đặt](docs/images/5-settings.png)
 
+- **🔄 Kiểm tra bản mới**: hỏi GitHub xem có phiên bản mới không (chỉ khi bấm). Có bản mới thì hiện 3 bước:
+  bấm đúp **Tắt** → **Cập nhật** → **Mở** trên Desktop. App không tự cập nhật từ bên trong được vì như vậy
+  container phải có quyền điều khiển Docker (gần như toàn quyền với máy).
 - **Tự cập nhật khi mở app**: mặc định **tắt**. Bật thì chỉ kiểm tra lúc bấm đúp “Mở”, tối đa 1 lần / 24 giờ. Không có chương trình chạy ngầm.
 - **Nhật ký (log)**: hiện số file, dung lượng, ngày cũ nhất. Tự xóa log cũ hơn **30 ngày**.
   - **⬇ Xuất log gửi hỗ trợ**: tải file `.zip` log 7 ngày gần nhất để gửi dev khi app lỗi.
@@ -286,6 +289,7 @@ Bấm đúp **Mở PURE eContract** trên Desktop. Lần đầu app tự tải v
 
 ## 5. Cập nhật app
 
+- **Xem có bản mới không:** trong app vào **⚙ Cài đặt › 🔄 Kiểm tra bản mới**.
 - **Cách 1 – bấm tay:** tắt app, bấm đúp **Cập nhật** trên Desktop. Cửa sổ báo `Đã cập nhật: 0.1.0 → 0.2.0`
   hoặc `Bạn đang dùng bản mới nhất`.
 - **Cách 2 – tự động:** vào **⚙ Cài đặt** → bật **Tự cập nhật khi mở app**. Lúc bấm “Mở”, nếu đã quá 24 giờ

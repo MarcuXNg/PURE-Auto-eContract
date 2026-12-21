@@ -10,6 +10,19 @@ export function SettingsScreen({ version }: { version: string }) {
   const [confirm, setConfirm] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [update, setUpdate] = useState<
+    { state: "idle" | "checking" } | { state: "done"; latest: string | null; available: boolean; error?: string }
+  >({ state: "idle" });
+
+  const check = async () => {
+    setUpdate({ state: "checking" });
+    try {
+      const r = await api.checkUpdate();
+      setUpdate({ state: "done", latest: r.latest, available: r.updateAvailable, error: r.error });
+    } catch (e) {
+      setUpdate({ state: "done", latest: null, available: false, error: (e as Error).message });
+    }
+  };
 
   const load = () => {
     api.settings().then((s) => setAutoUpdate(s.autoUpdate)).catch((e: Error) => setError(e.message));
@@ -50,6 +63,32 @@ export function SettingsScreen({ version }: { version: string }) {
         <p>
           Phiên bản hiện tại: <strong>{version}</strong>
         </p>
+        <div className="actions left">
+          <button type="button" className="primary" onClick={check} disabled={update.state === "checking"}>
+            {update.state === "checking" ? "Đang kiểm tra…" : "🔄 Kiểm tra bản mới"}
+          </button>
+        </div>
+        {update.state === "done" && update.error && <div className="alert alert-warning">⚠ {update.error}</div>}
+        {update.state === "done" && !update.error && !update.available && (
+          <div className="alert alert-ok">✓ Bạn đang dùng bản mới nhất{update.latest ? ` (v${update.latest})` : ""}.</div>
+        )}
+        {update.state === "done" && update.available && (
+          <div className="alert alert-update">
+            <strong>🔔 Có bản mới v{update.latest}</strong> (đang dùng v{version}). Để cập nhật:
+            <ol>
+              <li>
+                Bấm đúp <strong>Tắt PURE eContract</strong> trên Desktop.
+              </li>
+              <li>
+                Bấm đúp <strong>Cập nhật</strong> trên Desktop, chờ báo “Đã cập nhật”.
+              </li>
+              <li>
+                Bấm đúp <strong>Mở PURE eContract</strong>.
+              </li>
+            </ol>
+            <span className="muted small">Lịch sử, cài đặt và log không bị mất.</span>
+          </div>
+        )}
         <label className="toggle">
           <input
             type="checkbox"
@@ -60,8 +99,8 @@ export function SettingsScreen({ version }: { version: string }) {
           Tự cập nhật khi mở app (tối đa 1 lần / 24 giờ)
         </label>
         <p className="muted small">
-          Chỉ kiểm tra lúc bấm đúp “Mở PURE eContract”. Không có chương trình nào chạy ngầm. Muốn cập nhật ngay: đóng
-          app, bấm đúp “Cập nhật” trên Desktop.
+          Tự cập nhật chỉ chạy lúc bấm đúp “Mở PURE eContract”. Không có chương trình nào chạy ngầm. App không tự
+          cập nhật từ bên trong được (vì bảo mật), nên cập nhật luôn qua nút “Cập nhật” trên Desktop.
         </p>
       </section>
 
