@@ -189,3 +189,26 @@ footer {
 .page-select { display: flex; align-items: center; gap: 6px; font-size: 13px; }
 .page-select select { font: inherit; padding: 4px 8px; border-radius: 6px; border: 1px solid #d1d5db; background: #fff; }
 .hint { margin: 0 0 4px; }
+
+/* Batch queue */
+.queue { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin-bottom: 14px; }
+.queue-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.queue-head .spacer { flex: 1; }
+.queue-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.queue-item { display: flex; align-items: stretch; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: #f9fafb; }
+.queue-item.active { border-color: var(--primary); box-shadow: 0 0 0 2px #99f6e4; background: #f0fdfa; }
+.queue-open { border: none; border-radius: 0; background: transparent; gap: 8px; padding: 6px 10px; max-width: 360px; }
+.queue-no { font-weight: 700; color: var(--muted); }
+.queue-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 180px; }
+.queue-status { font-size: 12px; white-space: nowrap; }
+.q-failed .queue-status { color: var(--err); }
+.q-needs-fix .queue-status { color: var(--warn); }
+.q-ready .queue-status { color: var(--ok); }
+.q-done .queue-status { color: var(--muted); }
+.q-done .queue-name { text-decoration: line-through; color: var(--muted); }
+.queue-remove { border: none; border-left: 1px solid var(--line); border-radius: 0; background: transparent; padding: 0 8px; color: var(--muted); }
+.loading-file { text-align: center; padding: 60px 0; }
+.summary { max-width: 1000px; margin: 0 auto; }
+.summary table { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; margin: 12px 0; }
+.summary th, .summary td { text-align: left; padding: 8px 12px; border-top: 1px solid var(--line); font-size: 14px; }
+.summary th { background: #f9fafb; font-size: 12px; text-transform: uppercase; color: var(--muted); border-top: none; }

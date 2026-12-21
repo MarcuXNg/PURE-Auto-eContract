@@ -26,6 +26,7 @@ export function ResultScreen(props: {
   onPickCccd: (value: string) => void;
   onReview: () => void;
   onReset: () => void;
+  resetLabel?: string;
 }) {
   const { session, onChange } = props;
   const { form, result } = session;
@@ -60,7 +61,7 @@ export function ResultScreen(props: {
           📄 <strong>{session.file.name}</strong> · {result.pageCount} trang
         </span>
         <button type="button" onClick={props.onReset}>
-          Đổi file khác
+          {props.resetLabel ?? "Đổi file khác"}
         </button>
       </div>
       {result.mock && (

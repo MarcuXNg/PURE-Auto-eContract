@@ -63,11 +63,36 @@ Tải PDF từ Google Docs ─► Kéo thả vào app ─► Soát / sửa / ké
 
 ![Upload](docs/images/1-upload.png)
 
-- Kéo thả PDF hoặc bấm **Chọn file PDF**. Chỉ nhận `.pdf`, tối đa 20MB.
+- Kéo thả PDF hoặc bấm **Chọn file PDF**. Chỉ nhận `.pdf`, tối đa 20MB mỗi file. Chọn được **nhiều file** (xem 2.1b).
 - PDF lỗi hoặc có mật khẩu → báo lỗi rõ ràng (“PDF đang đặt mật khẩu – bỏ mật khẩu rồi tải lại”).
 - **Số trang đọc chính xác từ cấu trúc file PDF, không đoán**: đếm 2 lần độc lập (pdf-lib trên server,
   pdf.js trên trình duyệt). Hai số lệch nhau → app chặn lại, yêu cầu tải lại PDF.
 - Bên dưới hiện 5 hợp đồng làm gần nhất.
+
+### 2.1b Làm hàng loạt nhiều PDF một lúc
+
+Kéo thả (hoặc chọn) **nhiều file PDF cùng lúc**, tối đa **20 file**. App đọc lần lượt từng file và hiện **Danh sách hợp đồng**:
+
+![Danh sách hợp đồng](docs/images/7-batch-queue.png)
+
+| Trạng thái | Nghĩa |
+|---|---|
+| ⏳ Đang đọc | App đang đọc file |
+| ⛔ Không đọc được | File lỗi / không phải PDF / có mật khẩu – rê chuột vào để xem lý do, bấm ✕ để bỏ |
+| ⚠ Cần sửa | Còn lỗi đỏ hoặc chưa chọn CCCD |
+| ✅ Sẵn sàng | Hợp lệ, chờ bạn soát và bấm “Đã tạo xong” |
+| ✔ Đã xong | Đã lưu lịch sử |
+
+- Bấm vào file nào thì mở file đó. **Mỗi hợp đồng vẫn phải soát riêng** (Kết quả → Xem lại → Đã tạo xong).
+- Bấm **Đã tạo xong** → app tự mở hợp đồng chưa làm tiếp theo.
+- **＋ Thêm file**: thêm PDF vào lô đang làm. File **trùng tên** với file đã có bị bỏ qua.
+- **✕**: bỏ 1 file khỏi danh sách.
+- **📋 Tổng kết lô**: bảng toàn bộ lô + nút **⬇ Tải tất cả PDF cuối cùng** (mỗi hợp đồng đã xong 1 file, lưu vào Downloads)
+  và **Làm lô mới**. Trình duyệt có thể hỏi “cho phép tải nhiều file” → chọn **Cho phép**.
+
+![Tổng kết lô](docs/images/7b-batch-summary.png)
+
+Chỉ có 1 file thì app làm như bình thường, không hiện danh sách.
 
 ### 2.2 Màn Kết quả – soát & sửa
 

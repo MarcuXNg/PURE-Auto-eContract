@@ -16,7 +16,7 @@ import { api } from "../api";
 import { boxDescription, copyAllText, documentName, editedTargets, issuesFor, nameAscii, type Session } from "../lib/form";
 import { exportFinalPdf, exportPng } from "../lib/pdf";
 
-export function ReviewScreen(props: { session: Session; onBack: () => void; onDone: () => void }) {
+export function ReviewScreen(props: { session: Session; done?: boolean; onBack: () => void; onDone: () => void }) {
   const { session } = props;
   const { form, original, result } = session;
   const [page, setPage] = useState(form.signatures.koc.page);
@@ -173,19 +173,27 @@ export function ReviewScreen(props: { session: Session; onBack: () => void; onDo
               ))}
             </div>
           )}
-          <label className="confirm">
-            <input type="checkbox" checked={checked} onChange={(e) => setChecked(e.target.checked)} />
-            Tôi đã soát thông tin và vị trí ký
-          </label>
+          {props.done ? (
+            <div className="alert alert-ok">✔ Hợp đồng này đã xong và đã lưu lịch sử.</div>
+          ) : (
+            <label className="confirm">
+              <input type="checkbox" checked={checked} onChange={(e) => setChecked(e.target.checked)} />
+              Tôi đã soát thông tin và vị trí ký
+            </label>
+          )}
           {error && <div className="alert alert-error">⛔ {error}</div>}
           <div className="actions">
-            <button type="button" onClick={props.onBack}>
-              ◄ Quay lại sửa
-            </button>
+            {!props.done && (
+              <button type="button" onClick={props.onBack}>
+                ◄ Quay lại sửa
+              </button>
+            )}
             <CopyButton value={copyAllText(session)} label="Copy tất cả" />
-            <button type="button" className="primary" disabled={!checked || saving} onClick={done}>
-              ✅ Đã tạo xong
-            </button>
+            {!props.done && (
+              <button type="button" className="primary" disabled={!checked || saving} onClick={done}>
+                ✅ Đã tạo xong
+              </button>
+            )}
           </div>
         </div>
       </div>

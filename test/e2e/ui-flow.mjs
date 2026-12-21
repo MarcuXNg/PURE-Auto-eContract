@@ -21,7 +21,7 @@ const clipboard = () => page.evaluate(() => navigator.clipboard.readText());
 const step = (s) => console.log("✓", s);
 
 await page.goto(BASE);
-await page.getByText("Kéo thả file PDF hợp đồng vào đây").waitFor();
+await page.getByText("Kéo thả 1 hoặc nhiều file PDF hợp đồng vào đây").waitFor();
 await shot("1-upload");
 step("upload screen");
 
@@ -177,6 +177,52 @@ await shot("5b-settings-delete-log");
 await page.getByRole("button", { name: "Xóa", exact: true }).click();
 await page.getByText(/Đã xóa \d+ file log/).waitFor();
 step("delete logs with confirmation");
+
+// ---------- Batch: several PDFs at once ----------
+const fs = await import("node:fs");
+const pdfBuf = fs.readFileSync(PDF);
+await page.getByRole("button", { name: "Xử lý" }).click();
+await page.locator('input[type="file"]').setInputFiles([
+  { name: "HD-1.pdf", mimeType: "application/pdf", buffer: pdfBuf },
+  { name: "HD-2.pdf", mimeType: "application/pdf", buffer: pdfBuf },
+  { name: "hong.pdf", mimeType: "application/pdf", buffer: Buffer.from("not a pdf") },
+]);
+await page.getByText("Danh sách hợp đồng (0/3 đã xong)").waitFor();
+await page.locator(".q-failed").waitFor();
+assert.equal(await page.locator(".queue-item").count(), 3);
+await page.locator(".q-needs-fix").nth(1).waitFor(); // both real PDFs need a CCCD pick
+step("batch: 3 files queued, broken file flagged");
+
+// Duplicate name is skipped
+await page.locator('.queue input[type="file"]').setInputFiles([{ name: "HD-1.pdf", mimeType: "application/pdf", buffer: pdfBuf }]);
+await page.getByText("Bỏ qua: HD-1.pdf (trùng tên)").waitFor();
+step("batch: duplicate skipped");
+
+async function finishActive() {
+  await page.locator(".candidate").first().locator('input[type="radio"]').click();
+  await page.getByRole("button", { name: "Xem lại bản cuối ►" }).click();
+  await page.getByText("Tôi đã soát thông tin và vị trí ký").click();
+  await page.getByRole("button", { name: "✅ Đã tạo xong" }).click();
+}
+await finishActive();
+await page.getByText("Mở hợp đồng tiếp theo: HD-2.pdf").waitFor();
+await page.waitForTimeout(500);
+await shot("7-batch-queue");
+await finishActive();
+await page.getByText("Lô đã xong hết").waitFor();
+await page.getByText("2/3 hợp đồng đã xong").waitFor();
+await shot("7b-batch-summary", true);
+const downloads = [];
+page.on("download", (d) => downloads.push(d.suggestedFilename()));
+await page.getByRole("button", { name: /Tải tất cả PDF cuối cùng \(2\)/ }).click();
+await page.getByText("Đã lưu 2 file PDF").waitFor();
+await page.waitForTimeout(500);
+assert.equal(downloads.length, 2);
+step("batch: done items advance automatically, summary downloads all final PDFs");
+
+await page.getByRole("button", { name: "Làm lô mới" }).click();
+await page.getByText("Kéo thả 1 hoặc nhiều file PDF").waitFor();
+step("batch: new batch resets");
 
 await browser.close();
 console.log("\nUI flow OK");
