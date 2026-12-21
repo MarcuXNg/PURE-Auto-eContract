@@ -22,6 +22,7 @@ export interface Form {
   cccd: string;
   brand: string;
   month: string;
+  taxCode: string;
   /** null = derived automatically from partnerName. */
   nameAsciiOverride: string | null;
   signatures: { koc: SignatureBox; company: SignatureBox };
@@ -46,6 +47,7 @@ export function initialForm(r: ExtractResult): Form {
     cccd: v("cccd"),
     brand: v("brand"),
     month: v("month"),
+    taxCode: r.fields.taxCode?.value ?? "",
     nameAsciiOverride: null,
     signatures: { koc: { ...r.signatures.koc }, company: { ...r.signatures.company } },
   };
@@ -64,6 +66,7 @@ export function toValues(f: Form): FormValues {
     nameAscii: nameAscii(f),
     brand: f.brand,
     month: f.month,
+    taxCode: f.taxCode,
     signatures: f.signatures,
   };
 }
@@ -77,6 +80,7 @@ export const EDIT_LABELS: Record<IssueTarget, string> = {
   nameAscii: "Tên không dấu",
   brand: "Nhãn hàng",
   month: "Tháng",
+  taxCode: "Mã số thuế",
   signatureKoc: "Ô ký KOC",
   signatureCompany: "Ô ký công ty",
 };
@@ -131,6 +135,7 @@ export function editedTargets(s: Session): IssueTarget[] {
   if (nameAscii(o) !== nameAscii(f)) out.push("nameAscii");
   if (o.brand.trim() !== f.brand.trim()) out.push("brand");
   if (o.month.trim() !== f.month.trim()) out.push("month");
+  if (o.taxCode.replace(/\s/g, "") !== f.taxCode.replace(/\s/g, "")) out.push("taxCode");
   if (!sameBox(o.signatures.koc, f.signatures.koc)) out.push("signatureKoc");
   if (!sameBox(o.signatures.company, f.signatures.company)) out.push("signatureCompany");
   return out;
@@ -187,6 +192,7 @@ export function contractJson(s: Session): Record<string, unknown> {
   ctv.ho_ten = f.partnerName.trim() ? toUpperVi(f.partnerName) : null;
   ctv.email = f.email.trim() || null;
   ctv.cccd = { ...((ctv.cccd as object) ?? {}), so: normalizeCccd(f.cccd) || null };
+  ctv.ma_so_thue = f.taxCode.replace(/\s/g, "") || null;
   const ky = (c.ky_ket ??= {});
   const kocSigner = f.signatures.koc.signer?.trim();
   if (kocSigner) ky.ben_ctv = toUpperVi(kocSigner);
@@ -252,6 +258,7 @@ export function copyAllText(s: Session): string {
     `   + Loại ký: EKYC`,
     `   + Email: ${f.email.trim()}`,
     `   + CMT/CCCD/Số hộ chiếu: ${normalizeCccd(f.cccd)}`,
+    `   + Mã số thuế: ${f.taxCode.replace(/\s/g, "") || "(không có trong hợp đồng)"}`,
     `   + Người ký tại ô: ${signer(koc)}`,
     `   + Loại chữ ký: ${kindLabel(koc)}`,
     `   + Vị trí ký: ${boxDescription(s, "koc")}`,

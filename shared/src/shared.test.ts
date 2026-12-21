@@ -104,3 +104,23 @@ describe("validateForm", () => {
     expect(issues).toContainEqual(expect.objectContaining({ target: "signatureKoc", level: "error" }));
   });
 });
+
+describe("tax code validation", () => {
+  it("accepts 10, 10-3 and 12 digits; warns otherwise; empty is fine", async () => {
+    const { validateForm } = await import("./validate.js");
+    const base = {
+      partnerName: "A B", email: "a@b.vn", cccd: "001234567890", nameAscii: "B", brand: "AXE", month: "1",
+      signatures: {
+        koc: { page: 1, x: 10, y: 10, w: 100, h: 50, anchor: null, found: true },
+        company: { page: 1, x: 300, y: 10, w: 100, h: 50, anchor: null, found: true },
+      },
+    };
+    const pages = [{ width: 595, height: 842 }];
+    const tax = (t: string) => validateForm({ ...base, taxCode: t }, pages).filter((i) => i.target === "taxCode");
+    expect(tax("")).toEqual([]);
+    expect(tax("0312345678")).toEqual([]);
+    expect(tax("0312345678-001")).toEqual([]);
+    expect(tax("001301002233")).toEqual([]);
+    expect(tax("12345")).toHaveLength(1);
+  });
+});

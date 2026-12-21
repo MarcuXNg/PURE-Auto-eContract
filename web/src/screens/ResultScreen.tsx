@@ -244,6 +244,24 @@ export function ResultScreen(props: {
             )}
           </FieldRow>
 
+          <FieldRow
+            label="Mã số thuế (KOC)"
+            status={st("taxCode", "taxCode")}
+            copyValue={form.taxCode.replace(/\s/g, "") || undefined}
+            issues={of("taxCode")}
+            note={note("taxCode", "taxCode")}
+            source={result.fields.taxCode?.source}
+            onShowSource={showSource}
+          >
+            <input
+              className="mono"
+              inputMode="numeric"
+              placeholder="(không bắt buộc)"
+              value={form.taxCode}
+              onChange={(e) => set({ taxCode: e.target.value })}
+            />
+          </FieldRow>
+
           <FieldRow label="Phương thức ký" copyValue="EKYC">
             <strong>EKYC</strong>
           </FieldRow>

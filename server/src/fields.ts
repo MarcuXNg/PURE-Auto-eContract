@@ -21,6 +21,10 @@ const NOT_CCCD_LABEL = /tài\s*khoản|STK|Số\s*TK|điện\s*thoại|SĐT|ĐT\
 /** Name label at the start of a segment (or after "–", ",", ";"); honorifics only as whole words ("Công" ≠ "Ông"). */
 const NAME_LABEL =
   /(?:^|\t|[–\-,;]\s*)\s*(?:Họ\s*(?:và\s*)?tên(?:\s*KOC)?|Tên\s*KOC|Tên\s*cá\s*nhân|Người\s*đại\s*diện|Đại\s*diện(?:\s*bởi)?|Ông\s*\/\s*Bà|Ông|Bà)(?![\p{L}])\s*[:：]?\s*/iu;
+/** "Cộng tác viên: NAME" / "CTV: NAME" / "Bên cộng tác viên (…): NAME" – an explicit KOC name label (colon required). */
+const CTV_LABEL = /(?:^|\t|[–\-,;]\s*)\s*(?:Bên\s*)?(?:Cộng\s*tác\s*viên|CTV)\s*(?:\([^)]*\)\s*)?[:：]\s*([^\t]+)/iu;
+/** A party heading that says it is the collaborator / KOC. */
+const KOC_HEADING = /CỘNG\s*TÁC\s*VIÊN|Cộng\s*tác\s*viên|\bCTV\b|\bKOC\b/u;
 /** Words that describe a party, never part of a person's name. */
 /** Job titles printed in signature blocks – never a person's name. */
 const JOB_TITLE =
@@ -68,6 +72,14 @@ const STRONG_COMPANY = /CÔNG\s*TY|C[ôo]ng\s*ty|TNHH|CỔ\s*PHẦN|Cổ\s*phầ
 
 function partyRoles(sections: Section[]): Roles {
   const has = (p: Party, re: RegExp) => sections.find((s) => s.party === p)?.lines.some((l) => re.test(l.text)) ?? false;
+  const kocByName = (p: Party) => {
+    const sec = sections.find((s) => s.party === p);
+    return !!sec && (KOC_HEADING.test(sec.lines[0]?.text ?? "") || sec.lines.some((l) => CTV_LABEL.test(l.text)));
+  };
+  const ka = kocByName("A");
+  const kb = kocByName("B");
+  if (kb && !ka) return { koc: "B", company: "A", sure: true };
+  if (ka && !kb) return { koc: "A", company: "B", sure: true };
   for (const re of [STRONG_COMPANY, COMPANY_HINT]) {
     const a = has("A", re);
     const b = has("B", re);
@@ -97,7 +109,7 @@ function nameInSection(section: Section | undefined): { value: string; line: Lin
   for (const line of section.lines) {
     const text = line.text;
     const afterHeading = text.match(/^\s*(?:[IVX]+\.\s*|\d+\.\s*)?(?:BÊN|Bên)\s+[AB]\b[^:：]*[:：]\s*(.+)$/);
-    const candidates = [afterHeading?.[1]];
+    const candidates = [text.match(CTV_LABEL)?.[1], afterHeading?.[1]];
     const m = text.match(NAME_LABEL);
     if (m && m.index !== undefined) candidates.push(text.slice(m.index + m[0].length));
     for (const c of candidates) {
@@ -109,7 +121,17 @@ function nameInSection(section: Section | undefined): { value: string; line: Lin
   return null;
 }
 
-function findName(koc: Section | undefined, rolesSure: boolean, signName: { value: string; source: Source } | null): Field {
+function findName(
+  all: Line[],
+  koc: Section | undefined,
+  rolesSure: boolean,
+  signName: { value: string; source: Source } | null,
+): Field {
+  for (const line of all) {
+    const m = line.text.match(CTV_LABEL);
+    const name = m ? cleanName(m[1]!) : null;
+    if (name) return { value: name, confidence: "sure", source: sourceOf(line) };
+  }
   if (koc) {
     for (const line of koc.lines) {
       // Heading itself may carry the name: "BÊN B (KOC): NGUYỄN VĂN A"
@@ -174,6 +196,21 @@ function findCccd(lines: Line[], sections: Section[], roles: Roles): Field {
     };
   }
   return { value: null, confidence: "missing", note: "Không tìm thấy số CCCD 12 số – gõ tay" };
+}
+
+/** KOC's tax code: "Mã số thuế (cá nhân): …" / "MST: …" inside the KOC section. */
+function findTaxCode(koc: Section | undefined, rolesSure: boolean): Field {
+  for (const line of koc?.lines ?? []) {
+    for (const seg of line.segments) {
+      const m = seg.text.match(/(?:Mã\s*số\s*thuế(?:\s*cá\s*nhân)?|MST(?:\s*cá\s*nhân)?)\s*[:：]?\s*(\d[\d\s.-]{8,16}\d)/iu);
+      if (!m) continue;
+      const value = m[1]!.replace(/[\s.]/g, "");
+      return rolesSure
+        ? { value, confidence: "sure", source: sourceOf(line, seg) }
+        : { value, confidence: "check", note: UNSURE_ROLES, source: sourceOf(line, seg) };
+    }
+  }
+  return { value: null, confidence: "missing", note: "Không thấy mã số thuế của KOC – hợp đồng không có thì để trống" };
 }
 
 function findEmail(lines: Line[], sections: Section[], roles: Roles): Field {
@@ -371,7 +408,7 @@ export function extractFields(
     company: companySig?.box ?? fallbackBox(text, roles.company === "A" ? "left" : "right"),
   };
 
-  const partnerName = findName(kocSection, roles.sure, kocSig?.name ?? null);
+  const partnerName = findName(lines, kocSection, roles.sure, kocSig?.name ?? null);
 
   // Everyone we can name: party sections first, then names printed under the signature anchors.
   const people: Person[] = [];
@@ -436,6 +473,7 @@ export function extractFields(
       cccd: findCccd(lines, sections, roles),
       brand: findBrand(lines, fileName),
       month: findMonth(lines, fileName),
+      taxCode: findTaxCode(kocSection, roles.sure),
     },
     signatures,
     notice: roles.sure ? undefined : "Không xác định chắc bên nào là KOC (Bên A hay Bên B) – app tạm coi Bên B là KOC. Soát kỹ.",

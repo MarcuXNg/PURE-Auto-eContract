@@ -169,6 +169,13 @@ export function ReviewScreen(props: {
             target="cccd"
             old={session.readCccd ? `${maskCccd(session.readCccd)} (${normalizeCccd(session.readCccd).length} số)` : ""}
           />
+          <Row
+            label="Mã số thuế (KOC)"
+            value={form.taxCode.replace(/\s/g, "")}
+            display={form.taxCode.replace(/\s/g, "") || "(không có)"}
+            target="taxCode"
+            old={original.taxCode}
+          />
           <Row label="Phương thức ký" value="EKYC" />
           <PartiesPanel session={session} />
           <details className="contract-json">

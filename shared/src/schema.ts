@@ -67,7 +67,7 @@ export const personSchema = z.object({
 });
 export type Person = z.infer<typeof personSchema>;
 
-export const FIELD_KEYS = ["partnerName", "email", "cccd", "brand", "month"] as const;
+export const FIELD_KEYS = ["partnerName", "email", "cccd", "taxCode", "brand", "month"] as const;
 export type FieldKey = (typeof FIELD_KEYS)[number];
 
 export const extractResultSchema = z.object({
@@ -91,6 +91,8 @@ export const extractResultSchema = z.object({
     cccd: fieldSchema,
     brand: fieldSchema,
     month: fieldSchema,
+    /** KOC's tax code (Mã số thuế). Optional in a contract: missing is not an error. */
+    taxCode: fieldSchema.default({ value: null, confidence: "missing" }),
   }),
   signatures: z.object({ koc: signatureBoxSchema, company: signatureBoxSchema }),
 });

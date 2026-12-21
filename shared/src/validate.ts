@@ -10,6 +10,7 @@ export type IssueTarget =
   | "nameAscii"
   | "brand"
   | "month"
+  | "taxCode"
   | "signatureKoc"
   | "signatureCompany";
 
@@ -26,6 +27,8 @@ export interface FormValues {
   nameAscii: string;
   brand: string;
   month: string;
+  /** KOC tax code; optional. */
+  taxCode?: string;
   signatures: { koc: SignatureBox; company: SignatureBox };
 }
 
@@ -66,6 +69,12 @@ export function validateForm(v: FormValues, pages: PageSize[]): Issue[] {
   if (!v.brand.trim()) err("brand", "Thiếu nhãn hàng");
   if (!v.month.trim()) err("month", "Thiếu tháng");
   else if (!normalizeMonth(v.month)) err("month", "Tháng phải từ 1 đến 12");
+
+  // Tax code: 10 digits, 10-3 (branch), or 12 digits (personal tax code = CCCD number since 2025). Optional.
+  const tax = (v.taxCode ?? "").replace(/\s/g, "");
+  if (tax && !/^(?:\d{10}(?:-\d{3})?|\d{12})$/.test(tax)) {
+    warn("taxCode", "Mã số thuế thường có 10 số, 10 số-3 số, hoặc 12 số (trùng số CCCD) – soát lại");
+  }
 
   const boxes: [IssueTarget, SignatureBox, string][] = [
     ["signatureKoc", v.signatures.koc, "KOC"],

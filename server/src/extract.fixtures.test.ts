@@ -152,6 +152,7 @@ describe("extractor accuracy on fake fixtures", () => {
     expect(r.fields.cccd).toMatchObject({ value: "001301002233", confidence: "sure" });
     expect(r.fields.brand.value).toBe("SUNSILK");
     expect(r.fields.month.value).toBe("1");
+    expect(r.fields.taxCode).toMatchObject({ value: "001301002233", confidence: "sure" }); // KOC's, not the company's
     expect(r.contract).toEqual({
       hop_dong: {
         loai: "Hợp đồng cộng tác viên",
@@ -251,6 +252,50 @@ describe("extractor accuracy on fake fixtures", () => {
     const r = extractFields("x.pdf", t);
     expect(r.signatures.company.signer).toBe("TRẦN VĂN MẪU");
     expect(r.people.map((p) => p.name)).not.toContain("GIÁM ĐỐC");
+  });
+
+  it("partner name from a 'Cộng tác viên:' label (colon required), marked sure", () => {
+    const r = extractFields("x.pdf", textOf([
+      "BÊN A: CÔNG TY TNHH PURE MẪU",
+      "Đại diện: Ông TRẦN VĂN MẪU",
+      "BÊN B: CỘNG TÁC VIÊN (sau đây gọi là “CTV”)",
+      "Cộng tác viên: Long Văn Mẫu",
+      "CCCD: 001200003344",
+      "Điều 1. Cộng tác viên có trách nhiệm đăng video đúng hạn.",
+    ]));
+    expect(r.fields.partnerName).toMatchObject({ value: "LONG VĂN MẪU", confidence: "sure" });
+    expect(r.kocParty).toBe("B");
+    expect(r.signatures.koc.signer).toBe("LONG VĂN MẪU");
+  });
+
+  it("'Cộng tác viên:' identifies the KOC party even without company words", () => {
+    const r = extractFields("x.pdf", textOf([
+      "BÊN A: Bà ĐẶNG THỊ BỐN – MST: 0312345678",
+      "BÊN B:",
+      "Cộng tác viên (CTV): LÊ VĂN NĂM",
+      "Email: nam.le@gmail.com",
+      "Điều 1. Nội dung.",
+    ]));
+    expect(r.kocParty).toBe("B");
+    expect(r.fields.partnerName).toMatchObject({ value: "LÊ VĂN NĂM", confidence: "sure" });
+    expect(r.fields.email.confidence).toBe("sure");
+  });
+
+  it("a sentence starting with 'Cộng tác viên' is not a name", () => {
+    const r = extractFields("x.pdf", textOf([
+      "BÊN A: CÔNG TY TNHH PURE MẪU",
+      "BÊN B (KOC):",
+      "Họ và tên: PHAN THỊ SÁU",
+      "Điều 1. Nội dung.",
+      "Cộng tác viên có trách nhiệm bảo mật thông tin",
+    ]));
+    expect(r.fields.partnerName.value).toBe("PHAN THỊ SÁU");
+  });
+
+  it("no tax code in the KOC section → empty, the company's tax code is never used", async () => {
+    const r = await extractContract("x.pdf", read("hop-dong-mau-GIA-6.pdf"));
+    expect(r.fields.taxCode.value).toBeNull();
+    expect(r.fields.taxCode.confidence).toBe("missing");
   });
 
   it("scanned PDF: no text → all fields missing, boxes not found, notice shown", async () => {

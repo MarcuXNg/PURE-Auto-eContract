@@ -185,6 +185,7 @@ const all = await clipboard();
 assert.match(all, /^- Tên tài liệu: PURE - HDDV - HONGANH - DOVE T11$/m);
 assert.match(all, /^ {3}\+ CMT\/CCCD\/Số hộ chiếu: 001234567899$/m);
 assert.match(all, /^ {3}\+ Loại ký: EKYC$/m);
+assert.match(all, /^ {3}\+ Mã số thuế: \(không có trong hợp đồng\)$/m); // this PDF has no KOC tax code → not invented
 assert.match(all, /^- Người ký 2 \(Công ty – Bên A\):$/m);
 assert.match(all, /^ {3}\+ Họ tên: NGUYỄN VĂN MẪU$/m);
 assert.match(all, /^ {3}\+ Loại chữ ký: Chữ ký số \(con dấu \+ chữ ký\)$/m);

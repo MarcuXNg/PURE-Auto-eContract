@@ -13,6 +13,8 @@ export function PartiesPanel({ session }: { session: Session }) {
     people.find((p) => p.name === companySigner) ?? people.find((p) => p.role === "company") ?? null;
   const companyOrg = people.find((p) => p.role === "company" && p.organization)?.organization ?? null;
 
+  const companyTax = ((result.contract?.ben_cong_ty as Record<string, unknown> | undefined)?.ma_so_thue as string | null) ?? null;
+
   const rows: { title: string; items: [string, string | null | undefined][] }[] = [
     {
       title: `Người ký 1 – KOC (Bên ${kocParty})`,
@@ -20,6 +22,7 @@ export function PartiesPanel({ session }: { session: Session }) {
         ["Họ tên", toUpperVi(form.partnerName)],
         ["Họ tên (hoa chữ đầu)", toTitleVi(form.partnerName)],
         ["Email", form.email.trim()],
+        ["Mã số thuế", form.taxCode.replace(/\s/g, "")],
       ],
     },
     {
@@ -28,6 +31,7 @@ export function PartiesPanel({ session }: { session: Session }) {
         ["Công ty", companyOrg],
         ["Người đại diện ký", companySigner ? toUpperVi(companySigner) : null],
         ["Email", companyPerson?.email],
+        ["Mã số thuế công ty", companyTax],
       ],
     },
   ];
