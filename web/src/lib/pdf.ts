@@ -1,6 +1,6 @@
 import * as pdfjs from "pdfjs-dist";
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
-import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
+import { PDFDocument } from "pdf-lib";
 import type { SignatureBox } from "@pure/shared";
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
@@ -50,36 +50,56 @@ export async function exportPng(
       ctx.font = "bold 28px -apple-system, sans-serif";
       ctx.fillText(label, b.x * scale + 10, b.y * scale + 36);
     }
-    const blob = await new Promise<Blob>((r) => canvas.toBlob((b) => r(b!), "image/png"));
+    const blob = await new Promise<Blob>((r, j) => canvas.toBlob((b) => (b ? r(b) : j(new Error("toBlob"))), "image/png"));
     download(blob, `${safeName(baseName)} - trang ${n}.png`);
   }
 }
 
-/** A NEW PDF containing only the signature page(s) with boxes drawn. The original file is not modified. */
+async function renderWithBoxes(
+  doc: pdfjs.PDFDocumentProxy,
+  n: number,
+  boxes: { koc: SignatureBox; company: SignatureBox },
+  scale: number,
+): Promise<HTMLCanvasElement> {
+  const page = await doc.getPage(n);
+  const vp = page.getViewport({ scale });
+  const canvas = document.createElement("canvas");
+  canvas.width = vp.width;
+  canvas.height = vp.height;
+  await page.render({ canvas, viewport: vp }).promise;
+  const ctx = canvas.getContext("2d")!;
+  for (const [key, label] of [["koc", "① KOC"], ["company", "② Công ty"]] as const) {
+    const b = boxes[key];
+    if (b.page !== n) continue;
+    ctx.strokeStyle = COLORS[key];
+    ctx.lineWidth = 2 * scale;
+    ctx.setLineDash([6 * scale, 3 * scale]);
+    ctx.strokeRect(b.x * scale, b.y * scale, b.w * scale, b.h * scale);
+    ctx.fillStyle = COLORS[key];
+    ctx.font = `bold ${12 * scale}px -apple-system, sans-serif`;
+    ctx.fillText(label, b.x * scale + 4 * scale, b.y * scale + 15 * scale);
+  }
+  return canvas;
+}
+
+/**
+ * A NEW PDF containing only the signature page(s) with boxes drawn, made from the pages exactly as
+ * displayed (rotation and crop applied). The original file is not modified.
+ */
 export async function exportPdf(
-  bytes: Uint8Array,
+  doc: pdfjs.PDFDocumentProxy,
   boxes: { koc: SignatureBox; company: SignatureBox },
   baseName: string,
 ) {
-  const src = await PDFDocument.load(bytes);
   const out = await PDFDocument.create();
-  const font = await out.embedFont(StandardFonts.HelveticaBold);
   const pages = [...new Set([boxes.koc.page, boxes.company.page])].sort((a, b) => a - b);
-  const copied = await out.copyPages(src, pages.map((p) => p - 1));
-  copied.forEach((page, i) => {
-    out.addPage(page);
-    const { height } = page.getSize();
-    for (const [key, label, color] of [
-      ["koc", "1 - KOC", rgb(0.15, 0.39, 0.92)],
-      ["company", "2 - CONG TY", rgb(0.92, 0.35, 0.05)],
-    ] as const) {
-      const b = boxes[key];
-      if (b.page !== pages[i]) continue;
-      const y = height - b.y - b.h; // pdf-lib origin is bottom-left
-      page.drawRectangle({ x: b.x, y, width: b.w, height: b.h, borderColor: color, borderWidth: 2, borderDashArray: [6, 3] });
-      page.drawText(label, { x: b.x + 4, y: y + b.h - 14, size: 10, font, color });
-    }
-  });
+  for (const n of pages) {
+    const view = (await doc.getPage(n)).getViewport({ scale: 1 });
+    const canvas = await renderWithBoxes(doc, n, boxes, 2);
+    const png = await new Promise<Blob>((r, j) => canvas.toBlob((b) => (b ? r(b) : j(new Error("toBlob"))), "image/png"));
+    const img = await out.embedPng(await png.arrayBuffer());
+    out.addPage([view.width, view.height]).drawImage(img, { x: 0, y: 0, width: view.width, height: view.height });
+  }
   const saved = await out.save();
   download(new Blob([saved as BlobPart], { type: "application/pdf" }), `${safeName(baseName)} - trang ky.pdf`);
 }
@@ -137,7 +157,7 @@ export async function captureSignatureArea(
     octx.drawImage(c, 0, y);
     y += c.height;
   }
-  return new Promise<Blob>((r) => out.toBlob((b) => r(b!), "image/png"));
+  return new Promise<Blob>((r, j) => out.toBlob((b) => (b ? r(b) : j(new Error("toBlob"))), "image/png"));
 }
 
 /** Copy a PNG to the clipboard. Returns false when the browser refuses (then download instead). */

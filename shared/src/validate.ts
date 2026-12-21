@@ -61,6 +61,7 @@ export function validateForm(v: FormValues, pages: PageSize[]): Issue[] {
   else if (!hasValidProvinceCode(cccd)) warn("cccd", "3 số đầu không phải mã tỉnh hợp lệ (001–096) – soát lại");
 
   if (!v.nameAscii.trim()) err("nameAscii", "Thiếu tên không dấu");
+  else if (!/^[A-Z0-9]+$/.test(v.nameAscii)) err("nameAscii", "Tên không dấu chỉ gồm chữ A–Z và số, viết liền");
   if (!v.brand.trim()) err("brand", "Thiếu nhãn hàng");
   if (!v.month.trim()) err("month", "Thiếu tháng");
   else if (!normalizeMonth(v.month)) err("month", "Tháng phải từ 1 đến 12");
@@ -73,7 +74,7 @@ export function validateForm(v: FormValues, pages: PageSize[]): Issue[] {
     const page = pages[box.page - 1];
     if (!page) err(target, `Ô ký ${label} nằm ở trang không tồn tại`);
     else if (!rectInsidePage(box, page)) err(target, `Ô ký ${label} nằm ngoài trang`);
-    if (!box.found) warn(target, `Không tự tìm thấy chỗ ký ${label} – kéo ô vào đúng chỗ`);
+    if (!box.found) warn(target, `Ô ký ${label} chưa được app xác nhận vị trí – soát kỹ trên trang`);
   }
   const { koc, company } = v.signatures;
   if (koc.page === company.page && rectsOverlap(koc, company)) {

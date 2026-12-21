@@ -123,6 +123,27 @@ export function PdfPreview(props: {
         <span style={{ color: COLORS.company }}>■ ② Công ty ký</span>
         {editable && <span className="muted">Ô sai chỗ? Kéo ô để chỉnh lại.</span>}
       </div>
+      {editable && onBoxChange && (
+        <div className="move-boxes">
+          {(["koc", "company"] as const)
+            .filter((w) => boxes[w].page !== page)
+            .map((w) => (
+              <button
+                key={w}
+                type="button"
+                onClick={() => {
+                  const b = boxes[w];
+                  const bw = Math.min(b.w, size.width * 0.45);
+                  const bh = Math.min(b.h, size.height * 0.2);
+                  const x = w === "company" ? size.width * 0.1 : size.width * 0.9 - bw;
+                  onBoxChange(w, { ...b, page, x, y: size.height * 0.6, w: bw, h: bh, found: false, anchor: null });
+                }}
+              >
+                Đặt ô {w === "koc" ? "① KOC" : "② Công ty"} vào trang này
+              </button>
+            ))}
+        </div>
+      )}
       {props.footer}
     </div>
   );

@@ -5,6 +5,7 @@ import {
   normalizeBrand,
   normalizeCccd,
   normalizeMonth,
+  stripDiacritics,
   toTitleVi,
   toUpperVi,
   type Issue,
@@ -106,7 +107,9 @@ export function ResultScreen(props: {
                   <input
                     className={`input-${st("nameAscii")}`}
                     value={nameAscii(form)}
-                    onChange={(e) => set({ nameAsciiOverride: e.target.value.toUpperCase().replace(/\s/g, "") })}
+                    onChange={(e) =>
+                      set({ nameAsciiOverride: stripDiacritics(e.target.value).toUpperCase().replace(/[^A-Z0-9]/g, "") })
+                    }
                   />
                   <CopyButton value={nameAscii(form)} label="" />
                 </span>

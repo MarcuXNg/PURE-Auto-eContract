@@ -27,8 +27,15 @@ export function ReviewScreen(props: { session: Session; onBack: () => void; onDo
   const warnings = issuesFor(session).filter((i) => i.level === "warning");
   const docName = documentName(form);
 
-  const Row = (p: { label: string; value: string; display?: string; target?: IssueTarget; old?: string }) => {
-    const isEdited = p.target ? edited.includes(p.target) : false;
+  const Row = (p: {
+    label: string;
+    value: string;
+    display?: string;
+    target?: IssueTarget;
+    isEdited?: boolean;
+    old?: string;
+  }) => {
+    const isEdited = p.isEdited ?? (p.target ? edited.includes(p.target) : false);
     return (
       <div className={`review-row ${isEdited ? "is-edited" : ""}`}>
         <div className="field-head">
@@ -44,6 +51,15 @@ export function ReviewScreen(props: { session: Session; onBack: () => void; onDo
         {isEdited && p.old !== undefined && <div className="msg muted">└ cũ: {p.old || "(trống)"}</div>}
       </div>
     );
+  };
+
+  const runExport = async (fn: () => Promise<void>) => {
+    setError(null);
+    try {
+      await fn();
+    } catch {
+      setError("Không xuất được trang ký. Thử lại hoặc dùng “Copy ảnh vùng 2 ô ký”.");
+    }
   };
 
   const done = async () => {
@@ -92,17 +108,17 @@ export function ReviewScreen(props: { session: Session; onBack: () => void; onDo
           />
           <SignatureShot doc={session.doc} boxes={form.signatures} fileBase={docName} />
           <div className="export">
-            <button type="button" onClick={() => exportPng(session.doc, form.signatures, docName)}>
+            <button type="button" onClick={() => runExport(() => exportPng(session.doc, form.signatures, docName))}>
               ⬇ Tải ảnh trang ký (PNG)
             </button>
-            <button type="button" onClick={() => exportPdf(session.bytes, form.signatures, docName)}>
+            <button type="button" onClick={() => runExport(() => exportPdf(session.doc, form.signatures, docName))}>
               ⬇ Tải trang ký (PDF)
             </button>
           </div>
         </div>
         <div className="panel">
           <h3>Thông tin cuối cùng</h3>
-          <Row label="Tên hợp đồng" value={docName} target={edited.some((t) => ["nameAscii", "brand", "month"].includes(t)) ? "brand" : undefined} old={documentName(original)} />
+          <Row label="Tên hợp đồng" value={docName} isEdited={edited.some((t) => ["nameAscii", "brand", "month"].includes(t))} old={documentName(original)} />
           <div className="subrows">
             <Row label="Tên không dấu" value={nameAscii(form)} target="nameAscii" old={nameAscii(original)} />
             <Row label="Nhãn hàng" value={normalizeBrand(form.brand)} target="brand" old={normalizeBrand(original.brand)} />

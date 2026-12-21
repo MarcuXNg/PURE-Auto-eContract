@@ -174,3 +174,4 @@ footer {
 @media (max-width: 960px) { .columns { grid-template-columns: 1fr; } }
 .subrows { margin-left: 14px; padding-left: 10px; border-left: 3px solid var(--line); }
 .shot { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+.move-boxes { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }

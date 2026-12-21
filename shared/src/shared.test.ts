@@ -85,6 +85,11 @@ describe("validateForm", () => {
     expect(errors).toContain("Thiếu nhãn hàng");
   });
 
+  it("rejects a non-ascii contract name part", () => {
+    const issues = validateForm({ ...valid, nameAscii: "HỒNGANH" }, [page]);
+    expect(issues).toContainEqual(expect.objectContaining({ target: "nameAscii", level: "error" }));
+  });
+
   it("warns on overlapping boxes and invalid province code", () => {
     const issues = validateForm(
       { ...valid, cccd: "999234567890", signatures: { koc: box(100), company: box(60) } },

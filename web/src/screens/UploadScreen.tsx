@@ -24,7 +24,15 @@ export function UploadScreen({ onLoaded }: { onLoaded: (s: Session) => void }) {
     setBusy(file.name);
     try {
       const bytes = new Uint8Array(await file.arrayBuffer());
-      const [result, doc] = await Promise.all([api.extract(file), loadPdf(bytes)]);
+      const [extracted, doc] = await Promise.all([api.extract(file), loadPdf(bytes)]);
+      // Page sizes exactly as pdf.js displays them (rotation and crop applied).
+      const pages = await Promise.all(
+        Array.from({ length: doc.numPages }, async (_, i) => {
+          const vp = (await doc.getPage(i + 1)).getViewport({ scale: 1 });
+          return { width: vp.width, height: vp.height };
+        }),
+      );
+      const result = { ...extracted, pages };
       const form = initialForm(result);
       onLoaded({ file, bytes, doc, result, original: structuredClone(form), form, readCccd: form.cccd });
     } catch (e) {

@@ -12,6 +12,22 @@ import { HistoryStore } from "./history.js";
 import { LogStore, localDate } from "./logs.js";
 import { SettingsStore } from "./settings.js";
 
+const LOCAL_NAMES = new Set(["localhost", "127.0.0.1", "[::1]"]);
+
+export function isLocalHost(host: string | undefined): boolean {
+  if (!host) return false;
+  const name = host.startsWith("[") ? host.slice(0, host.indexOf("]") + 1) : host.split(":")[0]!;
+  return LOCAL_NAMES.has(name.toLowerCase());
+}
+
+export function isLocalOrigin(origin: string): boolean {
+  try {
+    return isLocalHost(new URL(origin).host);
+  } catch {
+    return false;
+  }
+}
+
 export interface App {
   app: FastifyInstance;
   logs: LogStore;
@@ -43,6 +59,18 @@ export async function buildApp(config: AppConfig, opts: { logToStdout?: boolean 
     const status = err.statusCode && err.statusCode < 500 ? err.statusCode : 500;
     app.log.error({ event: "error", code: err.code ?? "UNKNOWN", status });
     reply.status(status).send({ error: err.code ?? "UNKNOWN", message: status === 500 ? "Lỗi không xác định" : err.message });
+  });
+
+  // DNS-rebinding guard: only accept requests addressed to this machine by name/IP,
+  // and reject cross-site writes. Binding to 127.0.0.1 alone does not stop a rebound domain.
+  app.addHook("onRequest", async (req, reply) => {
+    if (!isLocalHost(req.headers.host)) {
+      return reply.status(403).send({ error: "FORBIDDEN_HOST", message: "Chỉ mở app bằng http://localhost:3000" });
+    }
+    const origin = req.headers.origin;
+    if (req.method !== "GET" && req.method !== "HEAD" && origin && !isLocalOrigin(origin)) {
+      return reply.status(403).send({ error: "FORBIDDEN_ORIGIN", message: "Yêu cầu không hợp lệ" });
+    }
   });
 
   app.get("/health", async () => ({ ok: true, version: config.version }));

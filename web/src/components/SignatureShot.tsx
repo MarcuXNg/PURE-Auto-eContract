@@ -10,15 +10,28 @@ export function SignatureShot(props: {
   fileBase: string;
 }) {
   const [state, setState] = useState<"idle" | "busy" | "copied" | "failed">("idle");
+  const [error, setError] = useState(false);
   const copy = async () => {
     setState("busy");
-    const blob = await captureSignatureArea(props.doc, props.boxes);
-    setState((await copyImage(blob)) ? "copied" : "failed");
+    setError(false);
+    try {
+      const blob = await captureSignatureArea(props.doc, props.boxes);
+      setState((await copyImage(blob)) ? "copied" : "failed");
+    } catch {
+      setState("idle");
+      setError(true);
+      return;
+    }
     setTimeout(() => setState("idle"), 2500);
   };
   const save = async () => {
-    const blob = await captureSignatureArea(props.doc, props.boxes);
-    downloadBlob(blob, `${props.fileBase.replace(/[^\p{L}\p{N} _-]/gu, "").trim() || "o-ky"} - vung o ky.png`);
+    setError(false);
+    try {
+      const blob = await captureSignatureArea(props.doc, props.boxes);
+      downloadBlob(blob, `${props.fileBase.replace(/[^\p{L}\p{N} _-]/gu, "").trim() || "o-ky"} - vung o ky.png`);
+    } catch {
+      setError(true);
+    }
   };
   return (
     <div className="shot">
@@ -28,6 +41,7 @@ export function SignatureShot(props: {
       <button type="button" onClick={save}>
         ⬇ Tải ảnh vùng 2 ô ký
       </button>
+      {error && <span className="msg msg-error">Không chụp được trang này. Thử thu nhỏ 🔍 rồi bấm lại.</span>}
     </div>
   );
 }

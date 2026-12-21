@@ -9,16 +9,21 @@ export function HistoryScreen() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    let stale = false;
     const t = setTimeout(() => {
       api
         .history(q)
         .then((r) => {
+          if (stale) return;
           setRows(r);
           setError(null);
         })
-        .catch((e: Error) => setError(e.message));
+        .catch((e: Error) => !stale && setError(e.message));
     }, 250);
-    return () => clearTimeout(t);
+    return () => {
+      stale = true;
+      clearTimeout(t);
+    };
   }, [q]);
 
   return (

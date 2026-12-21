@@ -29,9 +29,11 @@ export async function readPdfInfo(buf: Buffer): Promise<PdfInfo> {
     }
     throw new ExtractError("PDF_INVALID", "PDF bị lỗi, không đọc được");
   }
+  // Size as displayed (what pdf.js getViewport({scale:1}) gives): CropBox, then /Rotate applied.
   const pages = doc.getPages().map((p) => {
-    const { width, height } = p.getSize();
-    return { width, height };
+    const { width, height } = p.getCropBox();
+    const angle = ((p.getRotation().angle % 360) + 360) % 360;
+    return angle === 90 || angle === 270 ? { width: height, height: width } : { width, height };
   });
   if (pages.length === 0) throw new ExtractError("PDF_INVALID", "PDF không có trang nào");
   return { pageCount: pages.length, pages };

@@ -2,7 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { PDFDocument } from "pdf-lib";
+import { PDFDocument, degrees } from "pdf-lib";
 import { buildApp, type App } from "./app.js";
 
 let dir: string;
@@ -123,6 +123,30 @@ describe("api", () => {
     expect(logs).not.toMatch(/(?<!\d)\d{12}(?!\d)/);
     expect(logs).not.toContain("example@gmail.com");
     expect(logs).not.toContain("HỒNG");
+  });
+
+  it("rejects a rebound Host header and cross-site writes", async () => {
+    const evil = await ctx.app.inject({ url: "/api/history", headers: { host: "attacker.example:3000" } });
+    expect(evil.statusCode).toBe(403);
+    const ok = await ctx.app.inject({ url: "/api/history", headers: { host: "localhost:3000" } });
+    expect(ok.statusCode).toBe(200);
+    const csrf = await ctx.app.inject({
+      method: "DELETE",
+      url: "/api/logs",
+      headers: { host: "localhost:3000", origin: "https://attacker.example" },
+    });
+    expect(csrf.statusCode).toBe(403);
+  });
+
+  it("reports rotated pages with width and height swapped", async () => {
+    const doc = await PDFDocument.create();
+    doc.addPage([595, 842]).setRotation(degrees(90));
+    const res = await ctx.app.inject({
+      method: "POST",
+      url: "/api/extract",
+      ...multipart("r.pdf", Buffer.from(await doc.save())),
+    });
+    expect(res.json().pages[0]).toEqual({ width: 842, height: 595 });
   });
 
   it("deleting logs keeps history, and logging continues afterwards", async () => {
