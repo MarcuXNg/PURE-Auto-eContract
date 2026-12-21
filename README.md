@@ -73,6 +73,8 @@ Tải PDF từ Google Docs ─► Kéo thả vào app ─► Soát / sửa / ké
 **Bên trái – xem trước PDF**
 - Vẽ đúng trang PDF, chuyển trang ◄ ►, phóng to/thu nhỏ 🔍.
 - **2 ô ký** được khoanh sẵn: ① KOC (xanh), ② Công ty (cam). **Kéo ô để chỉnh vị trí**; ô đã kéo có dấu ✏️.
+- **Muốn ký ở trang khác:** chuyển ◄ ► tới trang đó → bấm **“Đặt ô ① KOC vào trang này”** (hoặc **② Công ty**)
+  → kéo ô vào đúng chỗ. Hai ô có thể nằm ở hai trang khác nhau.
 - **📷 Copy ảnh vùng 2 ô ký** / **⬇ Tải ảnh vùng 2 ô ký** (xem [2.6](#26-chụp-vùng-2-ô-ký)).
 
 **Bên phải – thông tin copy sang MobiFone** (mỗi dòng có nút 📋 copy riêng)
