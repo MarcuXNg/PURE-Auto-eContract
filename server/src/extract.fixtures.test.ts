@@ -460,6 +460,11 @@ describe("extractor accuracy on fake fixtures", () => {
     }
     expect(r.people.find((p) => p.role === "company")?.title).toBe("Giám đốc");
     expect(r.fields.partnerName).toMatchObject({ value: "PHẠM THỊ MẪU", confidence: "sure" });
+    // names printed under the signing spaces are located, so a moved box can pick its signer
+    expect(r.nameSpots).toEqual(expect.arrayContaining([
+      expect.objectContaining({ name: "NGUYỄN MINH GIẢ", page: 2 }),
+      expect.objectContaining({ name: "PHẠM THỊ MẪU", page: 2 }),
+    ]));
     expect(r.fields.contractDate.value).toBe("12/11/2026");
     expect(r.fields.birthDate.value).toBe("09/09/1999");
     // brand written in a sentence; channel link only attached as a hyperlink (no URL printed)

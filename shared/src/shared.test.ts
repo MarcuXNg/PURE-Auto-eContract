@@ -184,3 +184,19 @@ describe("company tax code validation", () => {
     expect(t({ companyTaxCode: "0312345678", taxCode: "0312345678" })).toEqual(["taxCode"]);
   });
 });
+
+describe("signerAt", () => {
+  it("takes the name printed just under the box, in the same column and page", async () => {
+    const { signerAt } = await import("./schema.js");
+    const spots = [
+      { name: "NGUYỄN VĂN A", page: 2, x: 90, y: 630, w: 120, h: 12 },
+      { name: "LÊ THỊ B", page: 2, x: 400, y: 630, w: 100, h: 12 },
+      { name: "LÊ THỊ B", page: 1, x: 60, y: 200, w: 100, h: 12 },
+    ];
+    const box = { page: 2, x: 50, y: 530, w: 190, h: 76 };
+    expect(signerAt(box, spots)).toBe("NGUYỄN VĂN A");
+    expect(signerAt({ ...box, x: 350 }, spots)).toBe("LÊ THỊ B");
+    expect(signerAt({ ...box, y: 300 }, spots)).toBeNull(); // too far above any name
+    expect(signerAt({ ...box, page: 3 }, spots)).toBeNull();
+  });
+});

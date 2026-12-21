@@ -1,4 +1,4 @@
-import { normalizeBrand, normalizeMonth, toUpperVi, type Candidate, type Person, type ExtractResult, type Field, type SignatureBox, type Source, stripDiacritics, toContractNameAscii } from "@pure/shared";
+import { normalizeBrand, normalizeMonth, toUpperVi, type Candidate, type Person, type ExtractResult, type Field, type SignatureBox, type Source, type NameSpot, stripDiacritics, toContractNameAscii } from "@pure/shared";
 import type { Line, PdfText, Segment } from "./pdftext.js";
 import { buildContractData } from "./contract.js";
 
@@ -631,7 +631,7 @@ function fallbackBox(text: PdfText, side: "left" | "right"): SignatureBox {
 export function extractFields(
   fileName: string,
   text: PdfText,
-): Pick<ExtractResult, "fields" | "signatures" | "people" | "kocParty" | "contract"> & { notice?: string } {
+): Pick<ExtractResult, "fields" | "signatures" | "people" | "kocParty" | "contract" | "nameSpots"> & { notice?: string } {
   const lines = text.pages.flatMap((p) => p.lines);
   const sections = findSections(lines);
   const roles = partyRoles(sections);
@@ -731,9 +731,20 @@ export function extractFields(
     companySignerTitle: companySig?.title ?? null,
   });
 
+  // Every place a known person's name is printed on its own (e.g. under a signing space).
+  const known = new Set(people.map((p) => p.name));
+  const nameSpots: NameSpot[] = [];
+  for (const line of lines) {
+    for (const seg of line.segments) {
+      const n = cleanName(seg.text);
+      if (n && known.has(n)) nameSpots.push({ name: n, page: line.page, x: seg.x, y: seg.y, w: seg.w, h: seg.h });
+    }
+  }
+
   return {
     kocParty: roles.koc,
     people,
+    nameSpots,
     contract,
     fields: {
       partnerName,

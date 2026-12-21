@@ -138,6 +138,15 @@ for (const w of ["KOC", "Công ty"]) {
 }
 step("boxes can be typed back to the found position");
 
+// The signer follows the name printed under the box: KOC box over the company column → company's name; back → KOC
+await geo("X", "KOC").fill(auto["Công ty"]["X"]);
+await geo("X", "KOC").press("Enter");
+assert.equal(await page.getByLabel("Người ký ô KOC", { exact: true }).inputValue(), "NGUYỄN VĂN MẪU");
+await geo("X", "KOC").fill(auto["KOC"]["X"]);
+await geo("X", "KOC").press("Enter");
+assert.equal(await page.getByLabel("Người ký ô KOC", { exact: true }).inputValue(), "MÁ HỒNG ANH");
+step("signer follows the name printed under the box");
+
 // Signers come from the names read in the PDF; both boxes default to a digital signature, switchable
 assert.equal(await page.getByLabel("Người ký ô KOC", { exact: true }).inputValue(), "MÁ HỒNG ANH");
 assert.equal(await page.getByLabel("Người ký ô Công ty", { exact: true }).inputValue(), "NGUYỄN VĂN MẪU");

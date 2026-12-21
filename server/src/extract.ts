@@ -53,7 +53,7 @@ export async function extractContract(fileName: string, buf: Buffer): Promise<Ex
   } catch {
     throw new ExtractError("PDF_INVALID", "PDF bị lỗi, không đọc được chữ");
   }
-  const { fields, signatures, notice, people, kocParty, contract } = extractFields(fileName, text);
+  const { fields, signatures, notice, people, kocParty, contract, nameSpots } = extractFields(fileName, text);
   const scanned = text.charCount < 30;
   return {
     fileName,
@@ -65,6 +65,7 @@ export async function extractContract(fileName: string, buf: Buffer): Promise<Ex
       : notice,
     kocParty,
     people,
+    nameSpots,
     contract,
     fields,
     signatures,

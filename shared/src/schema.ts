@@ -46,6 +46,8 @@ export const signatureBoxSchema = rectSchema.extend({
   found: z.boolean(),
   /** Who signs in this box (a name from `people`, or typed). */
   signer: z.string().nullable().optional(),
+  /** true once the user picked the signer by hand: moving the box then keeps it. */
+  signerManual: z.boolean().optional(),
   /** MobiFone eContract field type: "image" = chữ ký ảnh (eKYC), "digital" = chữ ký số (con dấu + chữ ký). */
   kind: z.enum(["image", "digital"]).optional(),
   /** true = the user deleted this box: not drawn, not exported, not in copy-all/JSON. */
@@ -54,6 +56,24 @@ export const signatureBoxSchema = rectSchema.extend({
 export const SIGNATURE_KIND_LABEL = { image: "Chữ ký ảnh", digital: "Chữ ký số (con dấu + chữ ký)" } as const;
 export type SignatureBox = z.infer<typeof signatureBoxSchema>;
 export type BoxKey = "koc" | "company";
+export type NameSpot = { name: string; page: number; x: number; y: number; w: number; h: number };
+
+/**
+ * The name printed just under a signature box (same page, overlapping the box's column, at most ~110 pt below its
+ * bottom edge, or inside its lower part). null when there is none.
+ */
+export function signerAt(b: Pick<SignatureBox, "page" | "x" | "y" | "w" | "h">, spots: NameSpot[]): string | null {
+  let best: { name: string; d: number } | null = null;
+  for (const s of spots) {
+    if (s.page !== b.page) continue;
+    const overlap = Math.min(b.x + b.w, s.x + s.w) - Math.max(b.x, s.x);
+    if (overlap < Math.min(s.w, b.w) * 0.3) continue;
+    const d = s.y - (b.y + b.h); // gap below the box (negative = inside its lower half)
+    if (d < -b.h / 2 || d > 110) continue;
+    if (!best || Math.abs(d) < best.d) best = { name: s.name, d: Math.abs(d) };
+  }
+  return best?.name ?? null;
+}
 
 /** The two parts inside a signature box, as MobiFone eContract names them per signature type. */
 export const BOX_PART_LABELS = {
@@ -130,6 +150,10 @@ export const extractResultSchema = z.object({
   kocParty: z.enum(["A", "B"]).default("B"),
   /** Everyone the app could name, for the "Người ký" pickers. */
   people: z.array(personSchema).default([]),
+  /** Where each known person's name is printed in the PDF (viewport points), to pick the signer under a box. */
+  nameSpots: z
+    .array(z.object({ name: z.string(), page: z.number().int().min(1), x: z.number(), y: z.number(), w: z.number(), h: z.number() }))
+    .default([]),
   /** The whole contract as structured data (all values read from the PDF; null = not found). */
   contract: z.record(z.string(), z.unknown()).optional(),
   fields: z.object({

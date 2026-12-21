@@ -14,6 +14,7 @@ import {
   type SignatureBox,
   type Source,
   boxParts,
+  signerAt,
 } from "@pure/shared";
 import { PdfPreview } from "../components/PdfPreview";
 import { FieldRow, statusOf } from "../components/FieldRow";
@@ -70,6 +71,9 @@ export function ResultScreen(props: {
   };
   const setBox = (which: "koc" | "company", box: SignatureBox) =>
     set({ signatures: { ...form.signatures, [which]: box } });
+  /** Box moved/resized/changed page: unless the user picked the signer by hand, take the name printed under the box. */
+  const placeBox = (which: "koc" | "company", box: SignatureBox) =>
+    setBox(which, box.signerManual ? box : { ...box, signer: signerAt(box, result.nameSpots ?? []) ?? box.signer });
 
   const cccdIssues = pickCccd ? [] : of("cccd");
 
@@ -112,7 +116,7 @@ export function ResultScreen(props: {
           }}
           boxes={form.signatures}
           editable
-          onBoxChange={setBox}
+          onBoxChange={placeBox}
           highlight={highlight}
           edited={{
             koc: edited.includes("signatureKoc"),
@@ -381,7 +385,28 @@ export function ResultScreen(props: {
             <strong>EKYC</strong>
           </FieldRow>
 
-          <PartiesPanel session={session} />
+          <PartiesPanel
+            session={session}
+            companyTaxSlot={
+              <FieldRow
+                label="Mã số thuế công ty"
+                status={st("companyTaxCode", "companyTaxCode")}
+                copyValue={form.companyTaxCode.replace(/\s/g, "") || undefined}
+                issues={of("companyTaxCode")}
+                note={note("companyTaxCode", "companyTaxCode")}
+                source={result.fields.companyTaxCode?.source}
+                onShowSource={showSource}
+              >
+                <input
+                  className="mono"
+                  inputMode="numeric"
+                  placeholder="10 số, hoặc 10 số-3 số (chi nhánh)"
+                  value={form.companyTaxCode}
+                  onChange={(e) => set({ companyTaxCode: e.target.value })}
+                />
+              </FieldRow>
+            }
+          />
 
           <div className="sig-section">
             <h4>Vị trí ô ký</h4>
@@ -405,12 +430,13 @@ export function ResultScreen(props: {
                         onChange={(e) => {
                           const target = Number(e.target.value);
                           const original = session.original.signatures[which];
-                          setBox(
+                          placeBox(
                             which,
                             target === original.page
                               ? {
                                   ...original,
                                   signer: box.signer,
+                                  signerManual: box.signerManual,
                                   kind: box.kind,
                                   removed: box.removed,
                                 } // back to where the app found it
@@ -477,33 +503,36 @@ export function ResultScreen(props: {
                         which={which}
                         people={result.people ?? []}
                         value={box.signer ?? ""}
-                        onChange={(signer) => setBox(which, { ...box, signer })}
+                        onChange={(signer) => setBox(which, { ...box, signer, signerManual: true })}
                       />
-                      {which === "company" && (
-                        <FieldRow
-                          label="Mã số thuế công ty"
-                          status={st("companyTaxCode", "companyTaxCode")}
-                          copyValue={form.companyTaxCode.replace(/\s/g, "") || undefined}
-                          issues={of("companyTaxCode")}
-                          note={note("companyTaxCode", "companyTaxCode")}
-                          source={result.fields.companyTaxCode?.source}
-                          onShowSource={showSource}
-                        >
-                          <input
-                            className="mono"
-                            inputMode="numeric"
-                            placeholder="10 số, hoặc 10 số-3 số (chi nhánh)"
-                            value={form.companyTaxCode}
-                            onChange={(e) => set({ companyTaxCode: e.target.value })}
-                          />
-                        </FieldRow>
-                      )}
+                      <div className="muted small">
+                        {box.signerManual ? (
+                          <>
+                            Đã chọn tay.{" "}
+                            <button
+                              type="button"
+                              className="link"
+                              onClick={() =>
+                                setBox(which, {
+                                  ...box,
+                                  signerManual: false,
+                                  signer: signerAt(box, result.nameSpots ?? []) ?? box.signer,
+                                })
+                              }
+                            >
+                              ↺ Lấy theo tên in dưới ô
+                            </button>
+                          </>
+                        ) : (
+                          "Tự lấy theo tên in ngay dưới ô – kéo ô sang chỗ khác thì người ký đổi theo."
+                        )}
+                      </div>
                       <BoxGeometry
                         which={which}
                         box={box}
                         page={result.pages[box.page - 1]!}
                         onChange={(change) => {
-                          setBox(which, setBoxGeometry(box, change, result.pages[box.page - 1]!));
+                          placeBox(which, setBoxGeometry(box, change, result.pages[box.page - 1]!));
                           setPage(box.page);
                         }}
                       />
