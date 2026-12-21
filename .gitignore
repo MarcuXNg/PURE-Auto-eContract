@@ -7,3 +7,6 @@ node_modules/
 dist/
 *.tsbuildinfo
 test-results/
+docs/architecture/*.delivery.json
+docs/architecture/*.finalize*.json
+docs/architecture/*.browser-check.json
