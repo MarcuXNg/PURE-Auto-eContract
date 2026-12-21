@@ -1,5 +1,7 @@
 import { PDFDocument } from "pdf-lib";
-import type { ExtractResult, SignatureBox } from "@pure/shared";
+import type { ExtractResult } from "@pure/shared";
+import { extractFields } from "./fields.js";
+import { readPdfText, type PdfText } from "./pdftext.js";
 
 export class ExtractError extends Error {
   constructor(
@@ -40,54 +42,28 @@ export async function readPdfInfo(buf: Buffer): Promise<PdfInfo> {
 }
 
 /**
- * PLACEHOLDER until the real extractor exists (plan phase 7, needs sample contracts).
- * Returns fixed sample data so the whole UI flow can be clicked through.
- * The UI shows a big "DỮ LIỆU GIẢ" banner whenever `mock` is true.
+ * Read the contract: text layer via pdf.js, then rule-based field and signature detection (fields.ts).
+ * A PDF without a text layer (scanned image) returns all fields "missing" with a notice – no OCR yet.
  */
 export async function extractContract(fileName: string, buf: Buffer): Promise<ExtractResult> {
   const info = await readPdfInfo(buf);
-  const first = info.pages[0]!;
-  const lastIndex = info.pageCount;
-  const last = info.pages[lastIndex - 1]!;
-  const src = (row: number, line: string) => ({
-    page: 1,
-    bbox: { x: first.width * 0.1, y: first.height * (0.18 + row * 0.04), w: first.width * 0.6, h: 16 },
-    line,
-  });
-  const box = (side: "left" | "right", anchor: string): SignatureBox => ({
-    page: lastIndex,
-    x: side === "left" ? last.width * 0.1 : last.width * 0.58,
-    y: last.height * 0.62,
-    w: last.width * 0.32,
-    h: last.height * 0.09,
-    anchor,
-    found: true,
-  });
+  let text: PdfText;
+  try {
+    text = await readPdfText(new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength));
+  } catch {
+    throw new ExtractError("PDF_INVALID", "PDF bị lỗi, không đọc được chữ");
+  }
+  const { fields, signatures, notice } = extractFields(fileName, text);
+  const scanned = text.charCount < 30;
   return {
     fileName,
     ...info,
     ocr: false,
-    mock: true,
-    fields: {
-      partnerName: { value: "MÁ HỒNG ANH", confidence: "sure", source: src(0, "Họ và tên: MÁ HỒNG ANH") },
-      email: { value: "example@gmail.com", confidence: "sure", source: src(2, "Email: example@gmail.com") },
-      cccd: {
-        value: null,
-        confidence: "check",
-        note: "Tìm thấy 2 số CCCD – chọn số của KOC",
-        candidates: [
-          { value: "001234567890", label: "Mục BÊN B (KOC)", source: src(1, "Số CCCD: 001234567890") },
-          { value: "079085001122", label: "Mục BÊN A (Đại diện công ty)", source: src(6, "CCCD: 079085001122") },
-        ],
-      },
-      brand: { value: "AXE", confidence: "sure", source: src(4, "Nhãn hàng: AXE") },
-      month: {
-        value: "11",
-        confidence: "check",
-        note: "Đoán từ ngày ký, không có nhãn \"Tháng\"",
-        source: src(5, "Ngày 05 tháng 11 năm 2026"),
-      },
-    },
-    signatures: { koc: box("right", "ĐẠI DIỆN BÊN B"), company: box("left", "ĐẠI DIỆN BÊN A") },
+    mock: false,
+    notice: scanned
+      ? "PDF này là ảnh (scan), không có chữ để đọc. Gõ tay các thông tin và kéo ô ký vào đúng chỗ – hoặc tải lại PDF trực tiếp từ Google Docs (Tệp › Tải xuống › PDF)."
+      : notice,
+    fields,
+    signatures,
   };
 }

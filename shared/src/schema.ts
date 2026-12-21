@@ -57,6 +57,8 @@ export const extractResultSchema = z.object({
   ocr: z.boolean(),
   /** true while extraction is a UI placeholder (before real PDF parsing exists). */
   mock: z.boolean(),
+  /** Message for the user about the whole document (e.g. scanned PDF, unsure which party is the KOC). */
+  notice: z.string().optional(),
   fields: z.object({
     partnerName: fieldSchema,
     email: fieldSchema,

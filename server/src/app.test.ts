@@ -48,15 +48,20 @@ describe("api", () => {
     expect(res.json()).toEqual({ ok: true, version: "test" });
   });
 
-  it("extract reads page count and returns cccd candidates as strings", async () => {
+  it("extract reads page count; a PDF without text gets a notice and empty fields", async () => {
     const res = await ctx.app.inject({ method: "POST", url: "/api/extract", ...multipart("a.pdf", await makePdf(3)) });
     expect(res.statusCode).toBe(200);
     const body = res.json();
     expect(body.pageCount).toBe(3);
-    expect(body.mock).toBe(true);
-    expect(body.signatures.koc.page).toBe(3);
-    for (const c of body.fields.cccd.candidates) expect(typeof c.value).toBe("string");
-    expect(body.fields.cccd.candidates[0].value).toBe("001234567890");
+    expect(body.mock).toBe(false);
+    expect(body.notice).toMatch(/scan/);
+    expect(body.signatures.koc).toMatchObject({ page: 3, found: false });
+  });
+
+  it("extract returns the CCCD as a string with its leading zero", async () => {
+    const pdf = fs.readFileSync(path.resolve(import.meta.dirname, "../../test/fixtures/hop-dong-mau-GIA.pdf"));
+    const res = await ctx.app.inject({ method: "POST", url: "/api/extract", ...multipart("a.pdf", pdf) });
+    expect(res.json().fields.cccd.value).toBe("001234567890");
   });
 
   it("extract rejects a non-PDF file", async () => {

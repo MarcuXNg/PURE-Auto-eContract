@@ -77,6 +77,7 @@ export function ResultScreen(props: {
       ) : (
         <div className="alert alert-ok">✅ Dữ liệu hợp lệ – bấm “Xem lại bản cuối” để soát lần cuối</div>
       )}
+      {result.notice && <div className="alert alert-warning">⚠ {result.notice}</div>}
       {result.ocr && <div className="alert alert-warning">⚠ PDF dạng ảnh scan – app đọc bằng OCR, soát kỹ từng dòng.</div>}
 
       <div className="columns">

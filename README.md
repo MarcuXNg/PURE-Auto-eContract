@@ -7,11 +7,11 @@ và **copy từng dòng** (hoặc copy tất cả) để dán sang MobiFone.
 - App **không** kết nối MobiFone, **không** ký thay ai. Nhân viên tự tạo hợp đồng và ký eKYC trên MobiFone.
 - App chỉ mở được trên chính máy đó: **http://localhost:3000**.
 
-> ### ⚠ Trạng thái hiện tại: bản thử giao diện (v0.1)
-> Giao diện, lịch sử, log, cài đặt, Docker và các nút bấm đúp đã chạy được.
-> **Phần đọc dữ liệu thật từ PDF chưa làm**, vì đang chờ PDF hợp đồng mẫu.
-> App đang trả **DỮ LIỆU GIẢ** và luôn hiện khung vàng “BẢN THỬ GIAO DIỆN”.
-> **Không dùng bản này để tạo hợp đồng thật.**
+> ### ⚠ Trạng thái hiện tại (v0.3)
+> App **đọc dữ liệu thật** trong PDF: tên KOC, email, CCCD, nhãn hàng, tháng, và tự tìm chỗ ký (“ĐẠI DIỆN BÊN A/B”).
+> Cách đọc được viết và kiểm tra trên **hợp đồng giả** có nhiều kiểu trình bày; **chưa thử trên hợp đồng thật của PURE**.
+> Vì vậy **luôn soát lại từng mục** – nhất là mục có nhãn 🟡 *cần kiểm tra* / 🔴 *thiếu* – trước khi bấm “Đã tạo xong”.
+> Gặp hợp đồng đọc sai: gửi dev 1 bản đã che thông tin thật để chỉnh.
 
 ---
 
@@ -96,7 +96,25 @@ Chỉ có 1 file thì app làm như bình thường, không hiện danh sách.
 
 ### 2.2 Màn Kết quả – soát & sửa
 
-![Kết quả – chọn CCCD](docs/images/2a-result-pick-cccd.png)
+![Kết quả](docs/images/2a-result.png)
+
+**App đọc gì, đọc thế nào** (chỉ đọc chữ có sẵn trong PDF, không gửi file ra ngoài):
+
+| Mục | Cách tìm | 🟢 chắc chắn khi | 🟡 cần kiểm tra khi |
+|---|---|---|---|
+| Bên nào là KOC | Bên (A hoặc B) **không** có “Công ty / TNHH / Mã số thuế” | phân biệt rõ | không phân biệt được → tạm coi Bên B là KOC, hiện cảnh báo |
+| Tên đối tác | “Họ và tên / Ông/Bà / Đại diện …” trong mục của KOC, đối chiếu tên dưới chỗ ký | tìm thấy trong mục KOC | chỉ thấy ở chỗ ký |
+| CCCD | Số 12 chữ số (kể cả viết cách “012 345 678 901”), bỏ qua số tài khoản / điện thoại / MST | đúng 1 số trong mục KOC | nhiều số → **bạn chọn** (ảnh dưới) |
+| Email | Địa chỉ email trong mục KOC (bỏ email công ty) | đúng 1 email trong mục KOC | nhiều email / không nằm trong mục KOC |
+| Nhãn hàng | “Nhãn hàng / Thương hiệu / Brand: …” | có nhãn | lấy từ tên file `… - AXE T11.pdf` |
+| Tháng | “Tháng thực hiện: …”, “Thời gian thực hiện: tháng 12/2026” | có nhãn | lấy từ tên file, hoặc đoán từ ngày ký |
+| Ô ký | Dòng “ĐẠI DIỆN BÊN A / BÊN B” ở trang cuối có chữ này; ô đặt giữa dòng đó và tên in bên dưới | tìm thấy | không thấy → ô đặt tạm ở trang cuối, hiện cảnh báo |
+
+PDF dạng **ảnh scan** (không có chữ): app báo, các mục để trống để gõ tay. Nên tải PDF thẳng từ Google Docs (*Tệp › Tải xuống › PDF*).
+
+Khi có nhiều số CCCD (ví dụ KOC chưa đủ tuổi có người giám hộ), app bắt chọn trước khi đi tiếp:
+
+![Kết quả – chọn CCCD](docs/images/2d-result-pick-cccd.png)
 
 **Bên trái – xem trước PDF**
 - Vẽ đúng trang PDF, chuyển trang ◄ ►, phóng to/thu nhỏ 🔍.

@@ -29,13 +29,13 @@ step("upload screen");
 await page.locator('input[type="file"]').setInputFiles(PDF);
 await page.getByText("Thông tin copy sang MobiFone").waitFor();
 await page.waitForTimeout(800); // let pdf.js paint
-await shot("2a-result-pick-cccd");
+await shot("2a-result");
 step("result screen loads");
 
-// Must pick a CCCD candidate before continuing
-assert.equal(await page.getByRole("button", { name: "Xem lại bản cuối ►" }).isDisabled(), true);
-await page.locator(".candidate").first().locator('input[type="radio"]').click();
-step("cccd candidate picked");
+// Real extraction from the fake contract: no fake-data banner, CCCD found in the KOC section.
+assert.equal(await page.getByText("BẢN THỬ GIAO DIỆN").count(), 0);
+assert.equal(await page.getByRole("button", { name: "Xem lại bản cuối ►" }).isDisabled(), false);
+step("real extraction, CCCD found");
 
 // Copy the contract name and the CCCD (must keep the leading zero, full 12 digits)
 await page.locator(".field").filter({ hasText: "Tên hợp đồng" }).getByRole("button", { name: /Copy/ }).first().click();
@@ -190,13 +190,14 @@ const pdfBuf = fs.readFileSync(PDF);
 await page.getByRole("button", { name: "Xử lý" }).click();
 await page.locator('input[type="file"]').setInputFiles([
   { name: "HD-1.pdf", mimeType: "application/pdf", buffer: pdfBuf },
-  { name: "HD-2.pdf", mimeType: "application/pdf", buffer: pdfBuf },
+  { name: "HD-2.pdf", mimeType: "application/pdf", buffer: fs.readFileSync("test/fixtures/hop-dong-mau-GIA-5.pdf") },
   { name: "hong.pdf", mimeType: "application/pdf", buffer: Buffer.from("not a pdf") },
 ]);
 await page.getByText("Danh sách hợp đồng (0/3 đã xong)").waitFor();
 await page.locator(".q-failed").waitFor();
 assert.equal(await page.locator(".queue-item").count(), 3);
-await page.locator(".q-needs-fix").nth(1).waitFor(); // both real PDFs need a CCCD pick
+await page.locator(".q-ready").waitFor(); // HD-1: everything found
+await page.locator(".q-needs-fix").waitFor(); // HD-2: two ID numbers, user must pick
 step("batch: 3 files queued, broken file flagged");
 
 // Duplicate name is skipped
@@ -204,8 +205,17 @@ await page.locator('.queue input[type="file"]').setInputFiles([{ name: "HD-1.pdf
 await page.getByText("Bỏ qua: HD-1.pdf (trùng tên)").waitFor();
 step("batch: duplicate skipped");
 
+let pickShot = false;
 async function finishActive() {
-  await page.locator(".candidate").first().locator('input[type="radio"]').click();
+  const pick = page.locator(".candidate").first().locator('input[type="radio"]');
+  if (await pick.count()) {
+    if (!pickShot) {
+      await page.waitForTimeout(800);
+      await shot("2d-result-pick-cccd", true);
+      pickShot = true;
+    }
+    await pick.click();
+  }
   await page.getByRole("button", { name: "Xem lại bản cuối ►" }).click();
   await page.getByText("Tôi đã soát thông tin và vị trí ký").click();
   await page.getByRole("button", { name: "✅ Đã tạo xong" }).click();
