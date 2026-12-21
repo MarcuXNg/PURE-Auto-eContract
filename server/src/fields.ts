@@ -1,5 +1,6 @@
 import { normalizeBrand, normalizeMonth, toUpperVi, type Candidate, type Person, type ExtractResult, type Field, type SignatureBox, type Source } from "@pure/shared";
 import type { Line, PdfText, Segment } from "./pdftext.js";
+import { buildContractData } from "./contract.js";
 
 type Party = "A" | "B";
 type Role = "koc" | "company";
@@ -21,14 +22,14 @@ const NOT_CCCD_LABEL = /tài\s*khoản|STK|Số\s*TK|điện\s*thoại|SĐT|ĐT\
 const NAME_LABEL =
   /(?:^|\t|[–\-,;]\s*)\s*(?:Họ\s*(?:và\s*)?tên(?:\s*KOC)?|Tên\s*KOC|Tên\s*cá\s*nhân|Người\s*đại\s*diện|Đại\s*diện(?:\s*bởi)?|Ông\s*\/\s*Bà|Ông|Bà)(?![\p{L}])\s*[:：]?\s*/iu;
 /** Words that describe a party, never part of a person's name. */
-const NOT_A_NAME = /^(?:BÊN|Bên)(?![\p{L}])|CUNG\s*CẤP|DỊCH\s*VỤ|THUÊ|SỬ\s*DỤNG|KOC|CÔNG\s*TY|TNHH|CỔ\s*PHẦN|THÔNG\s*TIN/iu;
+const NOT_A_NAME = /^(?:BÊN|Bên)(?![\p{L}])|CUNG\s*CẤP|DỊCH\s*VỤ|CỘNG\s*TÁC\s*VIÊN|\bCTV\b|THUÊ|SỬ\s*DỤNG|KOC|CÔNG\s*TY|TNHH|CỔ\s*PHẦN|THÔNG\s*TIN/iu;
 const NAME_STOP = /\s*(?:[,;(–-]|\t|Chức\s*vụ|Sinh\s*ngày|Ngày\s*sinh|Năm\s*sinh|Giới\s*tính|Quốc\s*tịch|CCCD|CMND|Số\s*CCCD).*$/i;
 const NAME_VALUE = /^[\p{L}]+(?:\s+[\p{L}]+){1,5}$/u;
 const EMAIL = /[A-Z0-9._%+-]+@[A-Z0-9-]+(?:\.[A-Z0-9-]+)*\.[A-Z]{2,}/gi;
 const ID12 = /(?<![\d.])(\d{3})[ .]?(\d{3})[ .]?(\d{3})[ .]?(\d{3})(?![\d])/g;
 const BRAND_LABELS = [
-  /(?:^|\t|\.\s)\s*Nhãn\s*hàng\s*(?:[:：]|\t)\s*([^\t,.;()\n]+)/i,
-  /Nhãn\s*hàng\s*[:：]\s*([^\t,.;()\n]+)/i,
+  /(?:^|\t|\.\s)\s*Nhãn\s*hàng(?:\s*\/\s*dự\s*án)?\s*(?:[:：]|\t)\s*([^\t,.;()\n]+)/i,
+  /Nhãn\s*hàng(?:\s*\/\s*dự\s*án)?\s*[:：]\s*([^\t,.;()\n]+)/i,
   /(?:Thương\s*hiệu|Brand)\s*(?:[:：]|\t)\s*([^\t,.;()\n]+)/i,
 ];
 const SIGN_ANCHOR = /(?:ĐẠI\s*DIỆN\s*)?BÊN\s*([AB])\b/i;
@@ -59,12 +60,17 @@ function findSections(lines: Line[]): Section[] {
 type Roles = { koc: Party; company: Party; sure: boolean };
 const UNSURE_ROLES = "Không chắc bên nào là KOC – soát lại";
 
+/** A company name is decisive; a tax code alone is not (KOCs have a personal tax code too). */
+const STRONG_COMPANY = /CÔNG\s*TY|C[ôo]ng\s*ty|TNHH|CỔ\s*PHẦN|Cổ\s*phần|Doanh\s*nghiệp|DOANH\s*NGHIỆP/u;
+
 function partyRoles(sections: Section[]): Roles {
-  const isCompany = (p: Party) => sections.find((s) => s.party === p)?.lines.some((l) => COMPANY_HINT.test(l.text)) ?? false;
-  const a = isCompany("A");
-  const b = isCompany("B");
-  if (a && !b) return { koc: "B", company: "A", sure: true };
-  if (b && !a) return { koc: "A", company: "B", sure: true };
+  const has = (p: Party, re: RegExp) => sections.find((s) => s.party === p)?.lines.some((l) => re.test(l.text)) ?? false;
+  for (const re of [STRONG_COMPANY, COMPANY_HINT]) {
+    const a = has("A", re);
+    const b = has("B", re);
+    if (a && !b) return { koc: "B", company: "A", sure: true };
+    if (b && !a) return { koc: "A", company: "B", sure: true };
+  }
   return { koc: "B", company: "A", sure: false };
 }
 
@@ -212,7 +218,8 @@ function findBrand(lines: Line[], fileName: string): Field {
   for (const re of BRAND_LABELS) {
     for (const line of lines) {
       const m = line.text.match(re);
-      const v = m ? normalizeBrand(m[1]!.trim().split(/\s+/).slice(0, 3).join(" ")) : "";
+      const raw = m ? m[1]!.trim().replace(/\s+T\d{1,2}$/i, "") : "";
+      const v = normalizeBrand(raw.split(/\s+/).slice(0, 3).join(" "));
       if (v) return { value: v, confidence: "sure", source: sourceOf(line) };
     }
   }
@@ -226,6 +233,12 @@ function findMonth(lines: Line[], fileName: string): Field {
     const m =
       line.text.match(/Tháng\s*(?:thực\s*hiện|triển\s*khai|chiến\s*dịch)\s*[:：]?\s*(\d{1,2})\b/i) ??
       line.text.match(/(?:Thời\s*gian\s*(?:thực\s*hiện|triển\s*khai)|Chiến\s*dịch)[^\t]*?\bt(?:háng)?\s*(\d{1,2})(?:\s*[/-]\s*\d{4}|\s*năm|\b)/i);
+    const v = m ? normalizeMonth(m[1]!) : null;
+    if (v) return { value: v, confidence: "sure", source: sourceOf(line) };
+  }
+  // "Nhãn hàng/dự án: AXE T11" – the month is part of the brand label.
+  for (const line of lines) {
+    const m = line.text.match(/Nhãn\s*hàng(?:\s*\/\s*dự\s*án)?\s*[:：]\s*[^\t]*?\sT(\d{1,2})(?![\d\p{L}])/iu);
     const v = m ? normalizeMonth(m[1]!) : null;
     if (v) return { value: v, confidence: "sure", source: sourceOf(line) };
   }
@@ -271,7 +284,10 @@ function findAnchors(text: PdfText, afterBody: (line: Line) => boolean): Anchor[
   return [];
 }
 
-function boxUnder(a: Anchor, text: PdfText): { box: SignatureBox; name: { value: string; source: Source } | null } {
+function boxUnder(
+  a: Anchor,
+  text: PdfText,
+): { box: SignatureBox; name: { value: string; source: Source } | null; title: string | null } {
   const page = text.pages[a.line.page - 1]!;
   const center = a.seg.x + a.seg.w / 2;
   const w = Math.min(page.width * 0.32, 200);
@@ -303,6 +319,12 @@ function boxUnder(a: Anchor, text: PdfText): { box: SignatureBox; name: { value:
   return {
     box: { page: a.line.page, x, y, w, h, anchor: a.seg.text.trim(), found: true },
     name: name && best.next ? { value: name, source: sourceOf(best.next.line, best.next.seg) } : null,
+    // e.g. "GIÁM ĐỐC" between the anchor and the blank signing space
+    title:
+      below
+        .filter((b) => b.seg.y < best.top + 1)
+        .map((b) => b.seg.text.trim())
+        .find((t) => !/^\(/.test(t) && !/\)$/.test(t) && t === t.toUpperCase() && /\p{L}/u.test(t)) ?? null,
   };
 }
 
@@ -323,7 +345,7 @@ function fallbackBox(text: PdfText, side: "left" | "right"): SignatureBox {
 export function extractFields(
   fileName: string,
   text: PdfText,
-): Pick<ExtractResult, "fields" | "signatures" | "people" | "kocParty"> & { notice?: string } {
+): Pick<ExtractResult, "fields" | "signatures" | "people" | "kocParty" | "contract"> & { notice?: string } {
   const lines = text.pages.flatMap((p) => p.lines);
   const sections = findSections(lines);
   const roles = partyRoles(sections);
@@ -361,7 +383,7 @@ export function extractFields(
   const organization = (party: Party | null) => {
     const sec = sections.find((x) => x.party === party);
     for (const l of sec?.lines ?? []) {
-      const m = l.text.match(/((?:CÔNG\s*TY|Công\s*ty)[^\t–,;:]*?)(?=\s*(?:[–,;\t]|-\s|Mã\s*số|MST|$))/u);
+      const m = l.text.match(/((?:CÔNG\s*TY|Công\s*ty)[^\t–,;:(]*?)(?=\s*(?:[–,;\t(]|-\s|Mã\s*số|MST|$))/u);
       if (m) return toUpperVi(m[1]!.trim());
     }
     return null;
@@ -386,9 +408,25 @@ export function extractFields(
   signatures.company.kind = "digital"; // company: digital signature with seal
   signatures.company.signer = companySig?.name?.value ?? companyRep?.name ?? null;
 
+  const contract = buildContractData({
+    text,
+    lines,
+    kocLines: kocSection?.lines ?? [],
+    companyLines: sections.find((x) => x.party === roles.company)?.lines ?? [],
+    headerLines: lines.slice(0, bodyIdx === -1 ? lines.length : bodyIdx),
+    partnerName: partnerName.value,
+    email: findEmail(lines, sections, roles).value,
+    cccd: findCccd(lines, sections, roles).value,
+    companyName: people.find((p) => p.role === "company")?.organization ?? organization(roles.company),
+    kocSigner: kocSig?.name?.value ?? null,
+    companySigner: signatures.company.signer ?? null,
+    companySignerTitle: companySig?.title ?? null,
+  });
+
   return {
     kocParty: roles.koc,
     people,
+    contract,
     fields: {
       partnerName,
       email: findEmail(lines, sections, roles),

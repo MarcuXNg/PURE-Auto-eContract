@@ -83,6 +83,8 @@ export const extractResultSchema = z.object({
   kocParty: z.enum(["A", "B"]).default("B"),
   /** Everyone the app could name, for the "Người ký" pickers. */
   people: z.array(personSchema).default([]),
+  /** The whole contract as structured data (all values read from the PDF; null = not found). */
+  contract: z.record(z.string(), z.unknown()).optional(),
   fields: z.object({
     partnerName: fieldSchema,
     email: fieldSchema,

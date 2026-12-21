@@ -16,7 +16,7 @@ import { SignatureShot } from "../components/SignatureShot";
 import { api } from "../api";
 import { PartiesPanel } from "../components/PartiesPanel";
 import { SIGNATURE_KIND_LABEL } from "@pure/shared";
-import { boxDescription, copyAllText, documentName, editedTargets, issuesFor, nameAscii, type Session } from "../lib/form";
+import { boxDescription, contractJson, copyAllText, documentName, editedTargets, issuesFor, nameAscii, type Session } from "../lib/form";
 import { exportFinalPdf, exportPng } from "../lib/pdf";
 
 export function ReviewScreen(props: {
@@ -171,6 +171,10 @@ export function ReviewScreen(props: {
           />
           <Row label="Phương thức ký" value="EKYC" />
           <PartiesPanel session={session} />
+          <details className="contract-json">
+            <summary>Toàn bộ dữ liệu hợp đồng (JSON) – đọc từ PDF, mục “null” = không tìm thấy</summary>
+            <pre>{JSON.stringify(contractJson(session), null, 2)}</pre>
+          </details>
           <div className="sig-section">
             <h4>Vị trí ô ký</h4>
             {(["koc", "company"] as const).map((w) => {
@@ -214,6 +218,7 @@ export function ReviewScreen(props: {
               </button>
             )}
             <CopyButton value={copyAllText(session)} label="Copy tất cả" />
+            <CopyButton value={JSON.stringify(contractJson(session), null, 2)} label="Copy JSON" />
             {!props.done && (
               <button type="button" className="primary" disabled={!checked || saving} onClick={done}>
                 ✅ Đã tạo xong

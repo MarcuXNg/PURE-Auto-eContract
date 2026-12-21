@@ -107,12 +107,23 @@ describe("extractor accuracy on fake fixtures", () => {
     expect(r.signatures.koc.found).toBe(false);
   });
 
-  it("when the KOC party is unclear, CCCD and email are 'check', not 'sure'", () => {
+  it("a personal tax code on the KOC side does not hide which party is the company", () => {
     const r = extractFields("x.pdf", textOf([
       "BÊN A: Ông LÊ VĂN TƯ – Mã số thuế cá nhân: 8012345678",
       "CCCD: 001111222333 – Email: tu@gmail.com",
       "BÊN B: CÔNG TY TNHH PURE MẪU – MST: 0312345678",
-      "CCCD người đại diện: 001999888777 – Email: hr@pure.vn",
+      "Điều 1. Nội dung.",
+    ]));
+    expect(r.kocParty).toBe("A");
+    expect(r.fields.cccd).toMatchObject({ value: "001111222333", confidence: "sure" });
+  });
+
+  it("when the KOC party is unclear, CCCD and email are 'check', not 'sure'", () => {
+    const r = extractFields("x.pdf", textOf([
+      "BÊN A: Ông LÊ VĂN TƯ – Mã số thuế: 8012345678",
+      "CCCD: 001111222333 – Email: tu@gmail.com",
+      "BÊN B: Bà TRẦN THỊ NĂM – MST: 0312345678",
+      "CCCD: 001999888777 – Email: nam@gmail.com",
       "Điều 1. Nội dung.",
     ]));
     expect(r.notice).toBeDefined();
@@ -133,6 +144,93 @@ describe("extractor accuracy on fake fixtures", () => {
     const r3 = await extractContract("x.pdf", read("hop-dong-mau-GIA-3.pdf"));
     expect(r3.kocParty).toBe("A");
     expect(r3.signatures.company.signer).toBe("ĐỖ THỊ HOA");
+  });
+
+  it("collaborator contract: the whole contract is read into the copy-all JSON", async () => {
+    const r = await extractContract("x.pdf", read("hop-dong-mau-GIA-7.pdf"));
+    expect(r.fields.email.confidence).toBe("sure"); // KOC's personal tax code must not make it look like a company
+    expect(r.fields.cccd).toMatchObject({ value: "001301002233", confidence: "sure" });
+    expect(r.fields.brand.value).toBe("SUNSILK");
+    expect(r.fields.month.value).toBe("1");
+    expect(r.contract).toEqual({
+      hop_dong: {
+        loai: "Hợp đồng cộng tác viên",
+        so_hop_dong: "010127/HDCTV/PURE-HOANGGIA",
+        ngay_lap: "01/01/2027",
+        ngay_hieu_luc: "01/01/2027",
+        can_cu_phap_ly: [
+          "Bộ luật Dân sự số 91/2015/QH13 ngày 24/11/2015 và các văn bản hướng dẫn thi hành",
+          "Nhu cầu và khả năng của hai Bên",
+          "Tinh thần trung thực và thiện chí hợp tác của các bên",
+        ],
+        so_ban_goc: 2,
+        ngon_ngu: "Tiếng Việt",
+        hinh_thuc_ky: ["Ký trực tiếp", "Ký điện tử"],
+        thanh_ly: "Tự động thanh lý sau khi CTV hoàn thành công việc và PURE MẪU đã thanh toán đầy đủ",
+      },
+      ben_cong_ty: {
+        ten_cong_ty: "CÔNG TY TNHH PURE MẪU",
+        ten_goi_tat: "PURE MẪU",
+        tru_so: "Số 1, Ngõ 2, Phường Mẫu, TP Hà Nội, Việt Nam",
+        ma_so_thue: "0100000001",
+        nguoi_dai_dien: "Trần Văn Mẫu",
+        danh_xung: "Ông",
+        chuc_vu: "Giám Đốc",
+      },
+      ben_cong_tac_vien: {
+        ho_ten: "HOÀNG THỊ GIẢ",
+        ngay_sinh: "02/02/2001",
+        cccd: { so: "001301002233", ngay_cap: "05/05/2024", noi_cap: "Bộ Công An" },
+        ma_so_thue: "001301002233",
+        tai_khoan_ngan_hang: { so_tai_khoan: "1234567890123", ngan_hang: "Ngân hàng Mẫu", chu_tai_khoan: "HOANG THI GIA" },
+        email: "hoanggia.mau@gmail.com",
+      },
+      doi_tuong_hop_dong: {
+        nhan_hang_du_an: "SUNSILK T1",
+        thoi_gian_thuc_hien: "Trao đổi và thống nhất qua email",
+        cong_viec: [
+          "Tham gia sản xuất 01 video ngắn giới thiệu sản phẩm của nhãn hàng và đăng trên kênh TikTok của CTV",
+          "Cấp quyền cho nhãn hàng sử dụng hình ảnh theo thời gian và yêu cầu PURE MẪU thông báo (nếu có)",
+        ],
+        so_luong_video: 1,
+        kenh_dang: { nen_tang: "TikTok", ten_kenh: "Kênh Mẫu Giả", url: "https://www.tiktok.com/@kenhmaugia", chu_so_huu: "CTV" },
+      },
+      thu_lao: {
+        tong_gia_tri: 3000000,
+        don_vi: "VNĐ",
+        bao_gom_thue_tncn: false,
+        bang_chu: "Ba triệu đồng chẵn",
+        thue_tncn: "PURE MẪU kê khai và nộp thay (nếu có)",
+      },
+      thanh_toan: {
+        hinh_thuc: "Chuyển khoản vào tài khoản CTV",
+        so_dot: 1,
+        dot_1: {
+          ty_le: "100%",
+          so_tien: 3000000,
+          thoi_han: "Trong vòng 07 ngày làm việc sau khi CTV hoàn thành các yêu cầu công việc còn lại",
+          dieu_kien: ["Đã ký hợp đồng", "CTV đã đăng video", "PURE MẪU đã nhận được thanh toán từ nhãn hàng"],
+        },
+      },
+      vi_pham_hop_dong: {
+        phat_vi_pham: "8% giá trị hợp đồng bị vi phạm",
+        boi_thuong: "Toàn bộ thiệt hại cho PURE MẪU",
+        ngoai_tru: "Sự kiện bất khả kháng",
+      },
+      giai_quyet_tranh_chap: { buoc_1: "Thương lượng trực tiếp", buoc_2: "Tòa án nhân dân có thẩm quyền" },
+      ban_quyen: { chu_so_huu_san_pham: "PURE MẪU", bao_gom_tu_lieu_goc: true },
+      bao_mat: { hieu_luc_sau_khi_ket_thuc_hop_dong: true },
+      ky_ket: { ben_ctv: "HOÀNG THỊ GIẢ", ben_cong_ty: "TRẦN VĂN MẪU - Giám đốc" },
+      phu_luc: { trang_4: "Ảnh căn cước công dân" },
+    });
+  });
+
+  it("values missing from the PDF stay null in the contract JSON (nothing is invented)", async () => {
+    const r = await extractContract("x.pdf", read("hop-dong-mau-GIA.pdf"));
+    const c = r.contract as Record<string, Record<string, unknown>>;
+    expect(c.thu_lao!.tong_gia_tri).toBeNull();
+    expect(c.ben_cong_tac_vien!.ngay_sinh).toBeNull();
+    expect(c.doi_tuong_hop_dong!.kenh_dang).toMatchObject({ url: null, ten_kenh: null });
   });
 
   it("scanned PDF: no text → all fields missing, boxes not found, notice shown", async () => {

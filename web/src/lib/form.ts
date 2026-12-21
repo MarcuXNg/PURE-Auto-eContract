@@ -162,6 +162,47 @@ function boxCoords(s: Session, which: "koc" | "company"): string {
  * "Copy tất cả" text. Fixed field labels so it can be pasted into another tool
  * that fills the MobiFone form (requested format: Tên tài liệu / Người ký 1 / …).
  */
+/**
+ * The whole contract as JSON (structure requested by PURE), read from the PDF on the server.
+ * Values the user corrected in the app win over what was read. Nothing is invented: unknown = null.
+ */
+export function contractJson(s: Session): Record<string, unknown> {
+  const f = s.form;
+  const c = structuredClone(s.result.contract ?? {}) as Record<string, Record<string, unknown>>;
+  const ctv = (c.ben_cong_tac_vien ??= {});
+  ctv.ho_ten = f.partnerName.trim() ? toUpperVi(f.partnerName) : null;
+  ctv.email = f.email.trim() || null;
+  ctv.cccd = { ...((ctv.cccd as object) ?? {}), so: normalizeCccd(f.cccd) || null };
+  const ky = (c.ky_ket ??= {});
+  const kocSigner = f.signatures.koc.signer?.trim();
+  if (kocSigner) ky.ben_ctv = toUpperVi(kocSigner);
+  const companySigner = f.signatures.company.signer?.trim();
+  if (companySigner) {
+    const title = typeof ky.ben_cong_ty === "string" ? ky.ben_cong_ty.split(" - ")[1] : undefined;
+    ky.ben_cong_ty = [toUpperVi(companySigner), title].filter(Boolean).join(" - ");
+  }
+  const box = (b: SignatureBox, who: string) => ({
+    ben: who,
+    nguoi_ky: b.signer?.trim() ? toUpperVi(b.signer) : null,
+    loai_chu_ky: b.kind ? SIGNATURE_KIND_LABEL[b.kind] : null,
+    trang: b.page,
+    toa_do_pt: { x: Math.round(b.x), y: Math.round(b.y), rong: Math.round(b.w), cao: Math.round(b.h) },
+  });
+  const kocParty = s.result.kocParty ?? "B";
+  return {
+    econtract: {
+      ten_tai_lieu: documentName(f),
+      so_trang: s.result.pageCount,
+      phuong_thuc_ky: "EKYC",
+      o_ky: [
+        box(f.signatures.koc, `KOC – Bên ${kocParty}`),
+        box(f.signatures.company, `Công ty – Bên ${kocParty === "A" ? "B" : "A"}`),
+      ],
+    },
+    ...c,
+  };
+}
+
 const kindLabel = (b: SignatureBox) => (b.kind ? SIGNATURE_KIND_LABEL[b.kind] : "(chưa chọn)");
 
 /**
@@ -216,5 +257,8 @@ export function copyAllText(s: Session): string {
     `   + Tên không dấu: ${nameAscii(f)}`,
     `   + Nhãn hàng: ${normalizeBrand(f.brand)}`,
     `   + Tháng: T${normalizeMonth(f.month)}`,
+    ``,
+    `- Dữ liệu hợp đồng (JSON):`,
+    JSON.stringify(contractJson(s), null, 2),
   ].join("\n");
 }

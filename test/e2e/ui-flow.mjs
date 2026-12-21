@@ -190,7 +190,11 @@ assert.match(all, /^ {3}\+ Họ tên: NGUYỄN VĂN MẪU$/m);
 assert.match(all, /^ {3}\+ Loại chữ ký: Chữ ký số \(con dấu \+ chữ ký\)$/m);
 assert.match(all, /^- Thông tin chữ ký ảnh:\n {3}1\. MÁ HỒNG ANH \(KOC – Bên B\)$/m);
 assert.match(all, /^- Thông tin chữ ký số \(con dấu \+ chữ ký\):\n {3}1\. NGUYỄN VĂN MẪU \(Công ty – Bên A\)$/m);
-step("copy all uses the 'Tên tài liệu / Người ký' format");
+const json = JSON.parse(all.slice(all.indexOf("{")));
+assert.equal(json.ben_cong_tac_vien.cccd.so, "001234567899"); // the corrected CCCD, as a string
+assert.equal(json.econtract.ten_tai_lieu, "PURE - HDDV - HONGANH - DOVE T11");
+assert.equal(json.thu_lao.tong_gia_tri, null); // not in this PDF → null, never invented
+step("copy all uses the 'Tên tài liệu / Người ký' format and ends with the contract JSON");
 
 // Screenshot of the two signature boxes goes to the clipboard as an image
 await page.getByRole("button", { name: "📷 Copy ảnh vùng 2 ô ký" }).click();

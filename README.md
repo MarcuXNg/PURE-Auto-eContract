@@ -110,6 +110,15 @@ Chỉ có 1 file thì app làm như bình thường, không hiện danh sách.
 | Tháng | “Tháng thực hiện: …”, “Thời gian thực hiện: tháng 12/2026” | có nhãn | lấy từ tên file, hoặc đoán từ ngày ký |
 | Ô ký | Dòng “ĐẠI DIỆN BÊN A / BÊN B” ở trang cuối có chữ này; ô đặt giữa dòng đó và tên in bên dưới | tìm thấy | không thấy → ô đặt tạm ở trang cuối, hiện cảnh báo |
 
+**Toàn bộ hợp đồng → JSON.** Ngoài các mục trên, app đọc cả hợp đồng ra JSON (nút **Copy JSON**, và nằm cuối
+**Copy tất cả**): số hợp đồng, ngày lập/hiệu lực, căn cứ, bên công ty (tên, tên gọi tắt, trụ sở, MST, người đại diện,
+chức vụ), bên cộng tác viên (họ tên, ngày sinh, CCCD + ngày/nơi cấp, MST, tài khoản ngân hàng, email), nhãn hàng,
+công việc, kênh đăng, thù lao, thanh toán, vi phạm, tranh chấp, bản quyền, bảo mật, ký kết, phụ lục.
+**Mọi giá trị đều đọc từ PDF**; mục không tìm thấy là `null` – app không tự điền gì. Mục bạn sửa tay (tên, email,
+CCCD, người ký) thì JSON dùng giá trị đã sửa. Xem trước ở màn **Xem lại › Toàn bộ dữ liệu hợp đồng (JSON)**.
+
+> ⚠ JSON có thông tin cá nhân (CCCD, tài khoản ngân hàng). Chỉ dán vào công cụ công ty cho phép.
+
 PDF dạng **ảnh scan** (không có chữ): app báo, các mục để trống để gõ tay. Nên tải PDF thẳng từ Google Docs (*Tệp › Tải xuống › PDF*).
 
 Khi có nhiều số CCCD (ví dụ KOC chưa đủ tuổi có người giám hộ), app bắt chọn trước khi đi tiếp:
