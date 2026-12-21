@@ -7,39 +7,225 @@
     "output": "docs/architecture/pure-auto-econtract.html",
     "quality_profile": "showcase"
   },
-  "layout": { "mode": "auto" },
+  "layout": {
+    "mode": "auto"
+  },
   "components": [
-    { "id": "staff", "type": "frontend", "icon": "person", "label": "Nhân viên PURE", "sublabel": "Bấm đúp, soát, copy" },
-    { "id": "scripts", "type": "backend", "icon": "terminal", "label": "File bấm đúp", "sublabel": "Mở · Tắt · Cập nhật", "detail": "scripts/*.command. Mở: bật Docker, pull khi tự cập nhật bật và quá 24h, compose up, mở trình duyệt. Tắt: compose down và thoát Docker Desktop." },
-    { "id": "docker", "type": "backend", "icon": "server", "label": "Docker Desktop", "sublabel": "Chỉ chạy khi app mở" },
-    { "id": "browser", "type": "frontend", "label": "Trình duyệt", "sublabel": "React UI · pdf.js vẽ trang", "detail": "localhost:3000. Vẽ trang PDF, ô ký kéo được, tô vàng nguồn dữ liệu, xuất PNG/PDF trang ký bằng pdf-lib." },
-    { "id": "api", "type": "backend", "label": "App server", "sublabel": "Fastify · pdf-lib · zod", "detail": "Container duy nhất, chỉ nghe 127.0.0.1:3000. PDF chỉ nằm trong RAM, không ghi đĩa." },
-    { "id": "data", "type": "database", "label": "Thư mục data/", "sublabel": "history.db · settings.json · logs/", "detail": "Volume trên Mac. Lịch sử giữ 12 tháng, chỉ 4 số cuối CCCD. Log JSON theo ngày, giữ 30 ngày, không chứa CCCD/email/tên." },
-    { "id": "mobifone", "type": "external", "icon": "globe", "label": "MobiFone eContract", "sublabel": "Không kết nối API" },
-    { "id": "repo", "type": "external", "label": "GitHub repo", "sublabel": "Mã nguồn công khai" },
-    { "id": "ci", "type": "backend", "icon": "tool", "label": "GitHub Actions", "sublabel": "Test · build arm64" },
-    { "id": "ghcr", "type": "cloud", "label": "GHCR image", "sublabel": "Công khai, :latest" }
+    {
+      "id": "staff",
+      "type": "frontend",
+      "icon": "person",
+      "label": "Nhân viên PURE",
+      "sublabel": "Mở app, soát, copy"
+    },
+    {
+      "id": "scripts",
+      "type": "backend",
+      "icon": "terminal",
+      "label": "Lối tắt Mở · Tắt · Cập nhật",
+      "sublabel": "Mac .command · Linux .sh",
+      "detail": "scripts/*.command (Mac) và scripts/linux/*.sh (Linux) dùng chung lib.sh. Mở: bật Docker, pull khi tự cập nhật bật và quá 24h, compose up, mở trình duyệt. Tắt: compose down và tắt Docker Desktop (Docker Engine trên Linux là dịch vụ hệ thống)."
+    },
+    {
+      "id": "docker",
+      "type": "backend",
+      "icon": "server",
+      "label": "Docker",
+      "sublabel": "Desktop (Mac) · Engine/Desktop (Linux)"
+    },
+    {
+      "id": "browser",
+      "type": "frontend",
+      "label": "Trình duyệt",
+      "sublabel": "React UI · pdf.js · pdf-lib",
+      "detail": "localhost:3000. Hàng loạt nhiều PDF, vẽ trang, kéo/đổi kích thước ô ký, chọn trang + người ký + loại chữ ký, tô vàng nguồn dữ liệu, tạo PDF cuối cùng và ảnh vùng ô ký bằng pdf-lib."
+    },
+    {
+      "id": "api",
+      "type": "backend",
+      "label": "App server",
+      "sublabel": "Fastify · pdf.js đọc chữ · zod",
+      "detail": "Container duy nhất, chỉ nghe 127.0.0.1:3000. PDF chỉ nằm trong RAM. Đọc lớp chữ bằng pdf.js, tách mục Bên A/B, lấy tên, email, CCCD, nhãn hàng, tháng, người ký, ô ký dưới “ĐẠI DIỆN BÊN A/B” và JSON toàn bộ hợp đồng. Không tìm thấy = để trống, không tự điền."
+    },
+    {
+      "id": "data",
+      "type": "database",
+      "label": "Thư mục data/",
+      "sublabel": "history.db · settings.json · logs/",
+      "detail": "Volume trên máy nhân viên. Lịch sử giữ 12 tháng, chỉ 4 số cuối CCCD. Log JSON theo ngày, giữ 30 ngày, không chứa CCCD/email/tên."
+    },
+    {
+      "id": "downloads",
+      "type": "database",
+      "icon": "download",
+      "label": "Thư mục Tải về",
+      "sublabel": "PDF cuối cùng",
+      "detail": "Trình duyệt lưu PDF cuối cùng (tên = tên tài liệu) vào ~/Downloads. App hiện đường dẫn và cách tìm file."
+    },
+    {
+      "id": "mobifone",
+      "type": "external",
+      "icon": "globe",
+      "label": "MobiFone eContract",
+      "sublabel": "Không kết nối API"
+    },
+    {
+      "id": "repo",
+      "type": "external",
+      "label": "GitHub repo",
+      "sublabel": "Mã nguồn công khai"
+    },
+    {
+      "id": "ci",
+      "type": "backend",
+      "icon": "tool",
+      "label": "GitHub Actions",
+      "sublabel": "Test · build amd64 + arm64"
+    },
+    {
+      "id": "ghcr",
+      "type": "cloud",
+      "label": "GHCR image",
+      "sublabel": "Đa nền tảng, :latest",
+      "detail": "Một tag chứa cả linux/amd64 (Intel/AMD) và linux/arm64 (Apple chip, ARM). Docker tự kéo đúng bản theo máy."
+    }
   ],
   "boundaries": [
-    { "kind": "region", "label": "MacBook M2 của nhân viên", "wraps": ["staff", "scripts", "docker", "browser", "data"] },
-    { "kind": "security-group", "label": "Container Docker (trên Mac) · 127.0.0.1:3000", "wraps": ["api"] },
-    { "kind": "region", "label": "GitHub", "wraps": ["repo", "ci", "ghcr"] }
+    {
+      "kind": "region",
+      "label": "Máy nhân viên · Mac (Apple chip) hoặc Linux (Intel/AMD, ARM)",
+      "wraps": [
+        "staff",
+        "scripts",
+        "docker",
+        "browser",
+        "data",
+        "downloads"
+      ]
+    },
+    {
+      "kind": "security-group",
+      "label": "Container Docker · 127.0.0.1:3000",
+      "wraps": [
+        "api"
+      ]
+    },
+    {
+      "kind": "region",
+      "label": "GitHub",
+      "wraps": [
+        "repo",
+        "ci",
+        "ghcr"
+      ]
+    }
   ],
   "connections": [
-    { "id": "open", "from": "staff", "to": "scripts", "label": "Bấm đúp Mở" },
-    { "id": "start", "from": "scripts", "to": "docker", "label": "Bật + compose up" },
-    { "id": "run", "from": "docker", "to": "api", "label": "Chạy container" },
-    { "id": "upload", "from": "browser", "to": "api", "label": "Upload PDF", "variant": "emphasis" },
-    { "id": "result", "from": "api", "to": "browser", "label": "Dữ liệu + ô ký", "variant": "emphasis" },
-    { "id": "store", "from": "api", "to": "data", "label": "Lịch sử · log", "variant": "emphasis" },
-    { "id": "review", "from": "staff", "to": "browser", "label": "Soát, sửa, copy" },
-    { "id": "paste", "from": "staff", "to": "mobifone", "label": "Tự dán + đặt ô ký", "variant": "security", "detail": "App không gửi gì sang MobiFone. Nhân viên tự tạo hợp đồng và ký eKYC trên MobiFone." },
-    { "id": "tag", "from": "repo", "to": "ci", "label": "Tag v*" },
-    { "id": "push", "from": "ci", "to": "ghcr", "label": "Push image" },
-    { "id": "pull", "from": "scripts", "to": "ghcr", "label": "Pull bản mới", "variant": "dashed", "detail": "Khi bấm Cập nhật, hoặc lúc Mở nếu tự cập nhật bật và quá 24h." }
+    {
+      "id": "open",
+      "from": "staff",
+      "to": "scripts",
+      "label": "Bấm Mở"
+    },
+    {
+      "id": "start",
+      "from": "scripts",
+      "to": "docker",
+      "label": "Bật + compose up"
+    },
+    {
+      "id": "run",
+      "from": "docker",
+      "to": "api",
+      "label": "Chạy container"
+    },
+    {
+      "id": "upload",
+      "from": "browser",
+      "to": "api",
+      "label": "Upload PDF",
+      "variant": "emphasis"
+    },
+    {
+      "id": "result",
+      "from": "api",
+      "to": "browser",
+      "label": "Dữ liệu thật + ô ký + JSON",
+      "variant": "emphasis"
+    },
+    {
+      "id": "store",
+      "from": "api",
+      "to": "data",
+      "label": "Lịch sử · log",
+      "variant": "emphasis"
+    },
+    {
+      "id": "save",
+      "from": "browser",
+      "to": "downloads",
+      "label": "PDF cuối cùng",
+      "variant": "emphasis"
+    },
+    {
+      "id": "review",
+      "from": "staff",
+      "to": "browser",
+      "label": "Soát, sửa, copy"
+    },
+    {
+      "id": "paste",
+      "from": "staff",
+      "to": "mobifone",
+      "label": "Tự dán + đặt ô ký",
+      "variant": "security",
+      "detail": "App không gửi gì sang MobiFone. Nhân viên tự tạo hợp đồng và ký eKYC trên MobiFone."
+    },
+    {
+      "id": "tag",
+      "from": "repo",
+      "to": "ci",
+      "label": "Tag v*"
+    },
+    {
+      "id": "push",
+      "from": "ci",
+      "to": "ghcr",
+      "label": "Push amd64 + arm64"
+    },
+    {
+      "id": "pull",
+      "from": "scripts",
+      "to": "ghcr",
+      "label": "Pull bản mới",
+      "variant": "dashed",
+      "detail": "Khi bấm Cập nhật, hoặc lúc Mở nếu tự cập nhật bật và quá 24h."
+    }
   ],
   "cards": [
-    { "dot": "rose", "title": "Dữ liệu cá nhân", "items": ["PDF chỉ nằm trong RAM, xóa ngay sau khi đọc.", "Lịch sử chỉ lưu 4 số cuối CCCD; log không có CCCD, email, tên."] },
-    { "dot": "amber", "title": "Không chạy ngầm", "items": ["Tự cập nhật mặc định tắt; chỉ kiểm tra lúc bấm Mở.", "Tắt = compose down + thoát Docker Desktop."] }
+    {
+      "dot": "emerald",
+      "title": "Đọc từ chính PDF",
+      "items": [
+        "Mọi giá trị lấy từ chữ trong PDF; thiếu thì để trống / null.",
+        "Nhãn chắc chắn / cần kiểm tra; người dùng soát trước khi xong."
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Dữ liệu cá nhân",
+      "items": [
+        "PDF chỉ nằm trong RAM, xóa ngay sau khi đọc.",
+        "Lịch sử chỉ lưu 4 số cuối CCCD; log không có CCCD, email, tên."
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Không chạy ngầm",
+      "items": [
+        "Tự cập nhật mặc định tắt; chỉ kiểm tra lúc bấm Mở.",
+        "Tắt = compose down + tắt Docker Desktop."
+      ]
+    }
   ]
 }

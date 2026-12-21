@@ -36,11 +36,12 @@ Bản tương tác (bấm vào từng khối để xem chi tiết): [docs/archit
 
 | Thành phần | Chạy ở đâu | Làm gì |
 |---|---|---|
-| **File bấm đúp** (`Mở`, `Tắt`, `Cập nhật`) | Mac | Bật/tắt Docker Desktop, chạy app, tải bản mới. Không cần gõ lệnh. |
-| **App server** (Fastify + pdf-lib + zod) | 1 container Docker | Nhận PDF, kiểm tra PDF, trả dữ liệu + vị trí ô ký, lưu lịch sử và log. Chỉ nghe `127.0.0.1:3000`. |
-| **Giao diện** (React + pdf.js) | Trình duyệt trên Mac | Vẽ trang PDF, kéo ô ký, sửa dữ liệu, copy, chụp vùng ô ký. |
-| **Thư mục `data/`** | Mac (ngoài container) | `history.db` (lịch sử), `settings.json` (cài đặt), `logs/` (nhật ký). Cập nhật app không mất dữ liệu. |
-| **GitHub Actions → GHCR** | Internet | Mỗi lần ra bản mới (tag `v*`) tự build image cho chip Apple (arm64) và đưa lên GHCR công khai. |
+| **Lối tắt** `Mở`, `Tắt`, `Cập nhật` | Mac (`.command`) · Linux (`scripts/linux/*.sh`) | Bật/tắt Docker, chạy app, tải bản mới. Không cần gõ lệnh. |
+| **App server** (Fastify + pdf.js + zod) | 1 container Docker | Nhận PDF (chỉ trong RAM), **đọc chữ thật** trong PDF: tên, email, CCCD, nhãn hàng, tháng, người ký, ô ký dưới “ĐẠI DIỆN BÊN A/B”, JSON toàn bộ hợp đồng. Lưu lịch sử và log. Chỉ nghe `127.0.0.1:3000`. |
+| **Giao diện** (React + pdf.js + pdf-lib) | Trình duyệt trên máy | Hàng loạt nhiều PDF, vẽ trang, kéo/đổi kích thước ô ký, chọn trang · người ký · loại chữ ký, sửa dữ liệu, copy, tạo PDF cuối cùng. |
+| **Thư mục `data/`** | Máy nhân viên (ngoài container) | `history.db` (lịch sử), `settings.json` (cài đặt), `logs/` (nhật ký). Cập nhật app không mất dữ liệu. |
+| **Thư mục Tải về** | Máy nhân viên | PDF cuối cùng (tên = tên tài liệu). |
+| **GitHub Actions → GHCR** | Internet | Mỗi bản mới (tag `v*`) tự build image cho **amd64** (Intel/AMD) và **arm64** (Apple chip, ARM), gộp thành 1 tag công khai; Docker tự chọn đúng bản. |
 
 Thiết kế chi tiết: [docs/superpowers/specs/2026-12-21-pure-auto-econtract-design.md](docs/superpowers/specs/2026-12-21-pure-auto-econtract-design.md)
 · Kế hoạch: [docs/superpowers/plans/2026-12-21-pure-auto-econtract-plan.md](docs/superpowers/plans/2026-12-21-pure-auto-econtract-plan.md)
