@@ -14,7 +14,7 @@ import { CopyButton } from "../components/CopyButton";
 import { SignatureShot } from "../components/SignatureShot";
 import { api } from "../api";
 import { boxDescription, copyAllText, documentName, editedTargets, issuesFor, nameAscii, type Session } from "../lib/form";
-import { exportPdf, exportPng } from "../lib/pdf";
+import { exportFinalPdf, exportPng } from "../lib/pdf";
 
 export function ReviewScreen(props: { session: Session; onBack: () => void; onDone: () => void }) {
   const { session } = props;
@@ -23,6 +23,8 @@ export function ReviewScreen(props: { session: Session; onBack: () => void; onDo
   const [checked, setChecked] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [showBoxes, setShowBoxes] = useState(true);
+  const [saved, setSaved] = useState<string | null>(null);
   const edited = editedTargets(session);
   const warnings = issuesFor(session).filter((i) => i.level === "warning");
   const docName = documentName(form);
@@ -58,7 +60,7 @@ export function ReviewScreen(props: { session: Session; onBack: () => void; onDo
     try {
       await fn();
     } catch {
-      setError("Không xuất được trang ký. Thử lại hoặc dùng “Copy ảnh vùng 2 ô ký”.");
+      setError("Không tạo được file. Thử lại; nếu vẫn lỗi gửi log cho dev (Cài đặt › Xuất log).");
     }
   };
 
@@ -107,13 +109,32 @@ export function ReviewScreen(props: { session: Session; onBack: () => void; onDo
             edited={{ koc: edited.includes("signatureKoc"), company: edited.includes("signatureCompany") }}
           />
           <SignatureShot doc={session.doc} boxes={form.signatures} fileBase={docName} />
-          <div className="export">
-            <button type="button" onClick={() => runExport(() => exportPng(session.doc, form.signatures, docName))}>
-              ⬇ Tải ảnh trang ký (PNG)
-            </button>
-            <button type="button" onClick={() => runExport(() => exportPdf(session.doc, form.signatures, docName))}>
-              ⬇ Tải trang ký (PDF)
-            </button>
+          <div className="final-pdf">
+            <h4>PDF cuối cùng</h4>
+            <label className="toggle">
+              <input type="checkbox" checked={showBoxes} onChange={(e) => setShowBoxes(e.target.checked)} />
+              Hiện khung ô ký trong PDF
+            </label>
+            <p className="muted small">
+              Đủ {result.pageCount} trang, nội dung giữ nguyên. Bỏ tick nếu MobiFone tự đặt ô ký (khung sẽ bị in vào hợp đồng).
+            </p>
+            <div className="export">
+              <button
+                type="button"
+                className="primary"
+                onClick={() =>
+                  runExport(async () => {
+                    setSaved(await exportFinalPdf(session.doc, session.bytes, form.signatures, docName, { showBoxes }));
+                  })
+                }
+              >
+                ⬇ Tạo PDF cuối cùng
+              </button>
+              <button type="button" onClick={() => runExport(() => exportPng(session.doc, form.signatures, docName))}>
+                ⬇ Ảnh trang ký (PNG)
+              </button>
+            </div>
+            {saved && <div className="msg msg-ok">✓ Đã lưu “{saved}” vào thư mục Tải về (Downloads)</div>}
           </div>
         </div>
         <div className="panel">

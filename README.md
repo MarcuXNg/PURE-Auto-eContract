@@ -53,7 +53,8 @@ Luồng làm việc:
 
 ```
 Tải PDF từ Google Docs ─► Kéo thả vào app ─► Soát / sửa / kéo ô ký ─► Xem lại bản cuối
-   ─► Copy sang MobiFone eContract ─► Bấm “Đã tạo xong” (lưu lịch sử)
+   ─► Tạo PDF cuối cùng (lưu vào Downloads) ─► Upload + copy sang MobiFone eContract
+   ─► Bấm “Đã tạo xong” (lưu lịch sử)
 ```
 
 Ảnh dưới đây chụp từ app thật, chạy với file [hợp đồng mẫu GIẢ](test/fixtures/hop-dong-mau-GIA.pdf).
@@ -118,7 +119,14 @@ Tô nhầm chỗ = app đọc sai.
 
 - **Chỉ xem**, không sửa được. Muốn sửa bấm **◄ Quay lại sửa** (giữ nguyên mọi chỉnh sửa).
 - Mục đã sửa có **✏️ đã sửa** kèm giá trị cũ, ví dụ `cũ: example@gmail.com`.
-- Tải trang ký: **PNG** hoặc **PDF** (bản sao có khoanh ô ký, **không sửa file gốc**).
+- **⬇ Tạo PDF cuối cùng**: file PDF **đủ tất cả các trang**, nội dung giữ nguyên (chữ vẫn chọn/copy được),
+  có khung 2 ô ký đúng trang, đúng vị trí bạn đã đặt. Tên file = tên tài liệu, ví dụ
+  `PURE - HDDV - HONGANH - AXE T11.pdf`, lưu vào **Downloads (Tải về)** như mọi file tải về của trình duyệt.
+  - Ô tick **“Hiện khung ô ký trong PDF”** (mặc định bật). Bỏ tick nếu MobiFone tự đặt ô ký,
+    vì khung vẽ trong PDF sẽ bị in luôn vào hợp đồng đã ký.
+  - File PDF gốc **không bị sửa**; app tạo file mới.
+  - Muốn sửa nội dung hợp đồng (tên, CCCD, điều khoản…) → sửa trên Google Docs rồi tải PDF mới vào app.
+- **⬇ Ảnh trang ký (PNG)**: ảnh các trang có ô ký.
 - Phải tick **“Tôi đã soát thông tin và vị trí ký”** thì nút **✅ Đã tạo xong** mới bấm được.
 - Bấm **Đã tạo xong** → lưu lịch sử, quay về màn Upload cho hợp đồng tiếp theo.
 
@@ -269,7 +277,8 @@ Bấm đúp **Mở PURE eContract** trên Desktop. Lần đầu app tự tải v
    (Nếu không tự mở: mở Safari/Chrome, gõ **localhost:3000**.)
 2. Trên Google Docs: **File › Download › PDF Document (.pdf)**.
 3. Kéo file PDF vào app → soát, sửa, kéo ô ký nếu cần → **Xem lại bản cuối**.
-4. Copy từng dòng sang MobiFone eContract, đặt 2 ô ký theo vị trí app chỉ.
+4. Bấm **⬇ Tạo PDF cuối cùng** → file nằm trong **Downloads**.
+   Upload file đó lên MobiFone eContract, copy từng dòng sang, đặt 2 ô ký theo vị trí app chỉ.
 5. Tick **“Tôi đã soát”** → **✅ Đã tạo xong**.
 6. Làm xong cả ngày: bấm đúp **Tắt PURE eContract** → app và Docker Desktop tắt hẳn, không còn chạy ngầm.
 

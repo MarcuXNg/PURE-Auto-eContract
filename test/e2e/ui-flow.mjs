@@ -9,7 +9,7 @@ const SHOTS = process.argv.includes("--screenshots");
 const PDF = "test/fixtures/hop-dong-mau-GIA.pdf";
 
 const browser = await chromium.launch();
-const ctx = await browser.newContext({ viewport: { width: 1360, height: 900 }, deviceScaleFactor: 2, locale: "vi-VN" });
+const ctx = await browser.newContext({ acceptDownloads: true, viewport: { width: 1360, height: 900 }, deviceScaleFactor: 2, locale: "vi-VN" });
 await ctx.grantPermissions(["clipboard-read", "clipboard-write"], { origin: BASE });
 const page = await ctx.newPage();
 const shot = async (name, top = false) => {
@@ -104,6 +104,17 @@ assert.equal(await page.locator('input[type="email"]').inputValue(), "levanc@gma
 await page.getByRole("button", { name: "Xem lại bản cuối ►" }).click();
 await page.getByText("Tôi đã soát thông tin và vị trí ký").click();
 step("back to edit keeps changes");
+
+// Final PDF: all pages, named after the document, boxes drawn on the right page
+const [dl] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "⬇ Tạo PDF cuối cùng" }).click()]);
+assert.equal(dl.suggestedFilename(), "PURE - HDDV - HONGANH - DOVE T11.pdf");
+const finalPath = await dl.path();
+const { PDFDocument } = await import("pdf-lib");
+const finalDoc = await PDFDocument.load((await import("node:fs")).readFileSync(finalPath));
+assert.equal(finalDoc.getPageCount(), 2);
+if (process.env.KEEP_FINAL_PDF) (await import("node:fs")).copyFileSync(finalPath, process.env.KEEP_FINAL_PDF);
+await page.getByText("vào thư mục Tải về (Downloads)").waitFor();
+step("final PDF keeps all pages and is named after the document");
 
 // Copy all: fixed format for pasting into other tools
 await page.locator(".actions").getByRole("button", { name: /Copy tất cả/ }).click();

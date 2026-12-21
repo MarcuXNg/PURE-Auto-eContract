@@ -175,3 +175,7 @@ footer {
 .subrows { margin-left: 14px; padding-left: 10px; border-left: 3px solid var(--line); }
 .shot { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
 .move-boxes { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+.final-pdf { margin-top: 14px; padding: 12px 14px; background: #fff; border: 1px solid var(--line); border-radius: 12px; }
+.final-pdf h4 { margin: 0 0 8px; }
+.final-pdf p { margin: 6px 0; }
+.msg-ok { color: var(--ok); }

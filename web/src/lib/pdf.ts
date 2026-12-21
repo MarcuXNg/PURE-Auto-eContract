@@ -1,6 +1,6 @@
 import * as pdfjs from "pdfjs-dist";
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
-import { PDFDocument } from "pdf-lib";
+import { PDFDocument, rgb } from "pdf-lib";
 import type { SignatureBox } from "@pure/shared";
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
@@ -53,55 +53,6 @@ export async function exportPng(
     const blob = await new Promise<Blob>((r, j) => canvas.toBlob((b) => (b ? r(b) : j(new Error("toBlob"))), "image/png"));
     download(blob, `${safeName(baseName)} - trang ${n}.png`);
   }
-}
-
-async function renderWithBoxes(
-  doc: pdfjs.PDFDocumentProxy,
-  n: number,
-  boxes: { koc: SignatureBox; company: SignatureBox },
-  scale: number,
-): Promise<HTMLCanvasElement> {
-  const page = await doc.getPage(n);
-  const vp = page.getViewport({ scale });
-  const canvas = document.createElement("canvas");
-  canvas.width = vp.width;
-  canvas.height = vp.height;
-  await page.render({ canvas, viewport: vp }).promise;
-  const ctx = canvas.getContext("2d")!;
-  for (const [key, label] of [["koc", "① KOC"], ["company", "② Công ty"]] as const) {
-    const b = boxes[key];
-    if (b.page !== n) continue;
-    ctx.strokeStyle = COLORS[key];
-    ctx.lineWidth = 2 * scale;
-    ctx.setLineDash([6 * scale, 3 * scale]);
-    ctx.strokeRect(b.x * scale, b.y * scale, b.w * scale, b.h * scale);
-    ctx.fillStyle = COLORS[key];
-    ctx.font = `bold ${12 * scale}px -apple-system, sans-serif`;
-    ctx.fillText(label, b.x * scale + 4 * scale, b.y * scale + 15 * scale);
-  }
-  return canvas;
-}
-
-/**
- * A NEW PDF containing only the signature page(s) with boxes drawn, made from the pages exactly as
- * displayed (rotation and crop applied). The original file is not modified.
- */
-export async function exportPdf(
-  doc: pdfjs.PDFDocumentProxy,
-  boxes: { koc: SignatureBox; company: SignatureBox },
-  baseName: string,
-) {
-  const out = await PDFDocument.create();
-  const pages = [...new Set([boxes.koc.page, boxes.company.page])].sort((a, b) => a - b);
-  for (const n of pages) {
-    const view = (await doc.getPage(n)).getViewport({ scale: 1 });
-    const canvas = await renderWithBoxes(doc, n, boxes, 2);
-    const png = await new Promise<Blob>((r, j) => canvas.toBlob((b) => (b ? r(b) : j(new Error("toBlob"))), "image/png"));
-    const img = await out.embedPng(await png.arrayBuffer());
-    out.addPage([view.width, view.height]).drawImage(img, { x: 0, y: 0, width: view.width, height: view.height });
-  }
-  const saved = await out.save();
-  download(new Blob([saved as BlobPart], { type: "application/pdf" }), `${safeName(baseName)} - trang ky.pdf`);
 }
 
 /**
@@ -172,4 +123,42 @@ export async function copyImage(blob: Blob): Promise<boolean> {
 
 export function downloadBlob(blob: Blob, name: string) {
   download(blob, name);
+}
+
+/**
+ * Final PDF to upload to MobiFone: ALL pages of the original, content untouched (vector, text selectable),
+ * optionally with the two signature boxes outlined. Box coordinates are converted from the displayed
+ * page (top-left origin, rotation/crop applied) to PDF user space through pdf.js, so rotated or cropped
+ * pages stay correct. The original file is not modified; a new file is downloaded (browser → ~/Downloads).
+ */
+export async function exportFinalPdf(
+  doc: pdfjs.PDFDocumentProxy,
+  bytes: Uint8Array,
+  boxes: { koc: SignatureBox; company: SignatureBox },
+  fileName: string,
+  opts: { showBoxes: boolean },
+): Promise<string> {
+  const out = await PDFDocument.load(bytes.slice());
+  if (opts.showBoxes) {
+    const colors = { koc: rgb(0.15, 0.39, 0.92), company: rgb(0.92, 0.35, 0.05) };
+    for (const key of ["koc", "company"] as const) {
+      const b = boxes[key];
+      const vp = (await doc.getPage(b.page)).getViewport({ scale: 1 });
+      const [x1, y1] = vp.convertToPdfPoint(b.x, b.y) as [number, number];
+      const [x2, y2] = vp.convertToPdfPoint(b.x + b.w, b.y + b.h) as [number, number];
+      out.getPage(b.page - 1).drawRectangle({
+        x: Math.min(x1, x2),
+        y: Math.min(y1, y2),
+        width: Math.abs(x2 - x1),
+        height: Math.abs(y2 - y1),
+        borderColor: colors[key],
+        borderWidth: 1.5,
+        borderDashArray: [5, 3],
+      });
+    }
+  }
+  const saved = await out.save();
+  const name = `${safeName(fileName)}.pdf`;
+  download(new Blob([saved as BlobPart], { type: "application/pdf" }), name);
+  return name;
 }

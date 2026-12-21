@@ -30,7 +30,7 @@ Vì vậy cài đặt, mở app và cập nhật phải làm được bằng cá
 **Không làm**
 - Không kết nối MobiFone (không API, không Playwright). User tự thao tác trên MobiFone.
 - Không ký thay, không tạo chữ ký, không eKYC/OTP.
-- Không chỉnh sửa/ghi đè file PDF gốc.
+- Không chỉnh sửa/ghi đè file PDF gốc. Không sửa nội dung hợp đồng trong app (sửa trên Google Docs).
 - Không chạy trên Windows/Intel trong giai đoạn này. Không truy cập từ máy khác trong mạng.
 
 **Thất bại nếu** (dù chạy đúng kỹ thuật)
@@ -191,6 +191,11 @@ cổng 3000 bị chiếm, macOS chặn file `.command` lần đầu → chuột 
 - "Chụp vùng 2 ô ký": cắt vùng quanh 2 ô ký (kèm tiêu đề ĐẠI DIỆN BÊN A/B), copy ảnh vào clipboard hoặc tải PNG.
 - Docker image dùng Node 24 LTS (Node 20 đã hết hỗ trợ 04/2026).
 - Thời điểm kiểm tra cập nhật gần nhất lưu ở `data/.last-update-check` (epoch giây), không trong settings.json.
+
+- **PDF cuối cùng** (user yêu cầu): nút "Tạo PDF cuối cùng" ở màn Xem lại → file MỚI gồm đủ các trang của PDF gốc
+  (pdf-lib, giữ vector/chữ), vẽ khung 2 ô ký theo vị trí đã đặt (tọa độ đổi qua pdf.js `convertToPdfPoint`, đúng cả
+  trang xoay/cắt lề). Tên file = tên tài liệu. Lưu bằng tải xuống của trình duyệt → mặc định `~/Downloads`
+  (không mount Downloads vào container). Ô tick "Hiện khung ô ký trong PDF", mặc định bật. Thay cho "Tải trang ký (PDF)".
 
 ## 8. Quyết định của Claude (user soát khi đọc)
 - Lịch sử chỉ ghi khi bấm "Đã tạo xong"; không lưu PDF; chỉ 4 số cuối CCCD.
