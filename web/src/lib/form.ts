@@ -13,6 +13,7 @@ import {
   type IssueTarget,
   type SignatureBox,
   SIGNATURE_KIND_LABEL,
+  boxParts,
 } from "@pure/shared";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 
@@ -53,14 +54,21 @@ export function initialForm(r: ExtractResult): Form {
     birthDate: r.fields.birthDate?.value ?? "",
     contractDate: r.fields.contractDate?.value ?? "",
     nameAsciiOverride: null,
-    signatures: { koc: { ...r.signatures.koc }, company: { ...r.signatures.company } },
+    signatures: {
+      koc: { ...r.signatures.koc },
+      company: { ...r.signatures.company },
+    },
   };
 }
 
 export const nameAscii = (f: Form) => f.nameAsciiOverride ?? toContractNameAscii(f.partnerName);
 
 export const documentName = (f: Form) =>
-  buildDocumentName({ nameAscii: nameAscii(f), brand: f.brand, month: f.month });
+  buildDocumentName({
+    nameAscii: nameAscii(f),
+    brand: f.brand,
+    month: f.month,
+  });
 
 export function toValues(f: Form): FormValues {
   return {
@@ -130,7 +138,13 @@ export function syncKocSigner(prev: Form, next: Form): Form {
   const signer = next.signatures.koc.signer?.trim() ?? "";
   if (signer && toUpperVi(signer) !== toUpperVi(prev.partnerName)) return next;
   const name = next.partnerName.trim() ? toUpperVi(next.partnerName) : null;
-  return { ...next, signatures: { ...next.signatures, koc: { ...next.signatures.koc, signer: name } } };
+  return {
+    ...next,
+    signatures: {
+      ...next.signatures,
+      koc: { ...next.signatures.koc, signer: name },
+    },
+  };
 }
 
 /** Which fields differ from what the app read (CCCD: from what was read or picked). */
@@ -159,7 +173,16 @@ export function moveBoxToPage(box: SignatureBox, page: number, size: { width: nu
   const w = Math.min(from.w, size.width * 0.9);
   const h = Math.min(from.h, size.height * 0.5);
   const clamp = (v: number, max: number) => Math.min(Math.max(v, 0), max);
-  return { ...box, page, w, h, x: clamp(box.x, size.width - w), y: clamp(box.y, size.height - h), found: false, anchor: null };
+  return {
+    ...box,
+    page,
+    w,
+    h,
+    x: clamp(box.x, size.width - w),
+    y: clamp(box.y, size.height - h),
+    found: false,
+    anchor: null,
+  };
 }
 
 export function boxSide(box: SignatureBox, pageWidth: number): string {
@@ -208,7 +231,10 @@ export function contractJson(s: Session): Record<string, unknown> {
   const ctv = (c.ben_cong_tac_vien ??= {});
   ctv.ho_ten = f.partnerName.trim() ? toUpperVi(f.partnerName) : null;
   ctv.email = f.email.trim() || null;
-  ctv.cccd = { ...((ctv.cccd as object) ?? {}), so: normalizeCccd(f.cccd) || null };
+  ctv.cccd = {
+    ...((ctv.cccd as object) ?? {}),
+    so: normalizeCccd(f.cccd) || null,
+  };
   ctv.ma_so_thue = f.taxCode.replace(/\s/g, "") || null;
   ctv.ngay_sinh = f.birthDate.trim() || null;
   const hd = (c.hop_dong ??= {});
@@ -226,7 +252,21 @@ export function contractJson(s: Session): Record<string, unknown> {
     nguoi_ky: b.signer?.trim() ? toUpperVi(b.signer) : null,
     loai_chu_ky: b.kind ? SIGNATURE_KIND_LABEL[b.kind] : null,
     trang: b.page,
-    toa_do_pt: { x: Math.round(b.x), y: Math.round(b.y), rong: Math.round(b.w), cao: Math.round(b.h) },
+    toa_do_pt: {
+      x: Math.round(b.x),
+      y: Math.round(b.y),
+      rong: Math.round(b.w),
+      cao: Math.round(b.h),
+    },
+    vung: boxParts(b).map((p) => ({
+      ten: p.label,
+      toa_do_pt: {
+        x: Math.round(p.x),
+        y: Math.round(p.y),
+        rong: Math.round(p.w),
+        cao: Math.round(p.h),
+      },
+    })),
   });
   const kocParty = s.result.kocParty ?? "B";
   return {
@@ -236,7 +276,9 @@ export function contractJson(s: Session): Record<string, unknown> {
       phuong_thuc_ky: "EKYC",
       o_ky: [
         ...(f.signatures.koc.removed ? [] : [box(f.signatures.koc, `KOC – Bên ${kocParty}`)]),
-        ...(f.signatures.company.removed ? [] : [box(f.signatures.company, `Công ty – Bên ${kocParty === "A" ? "B" : "A"}`)]),
+        ...(f.signatures.company.removed
+          ? []
+          : [box(f.signatures.company, `Công ty – Bên ${kocParty === "A" ? "B" : "A"}`)]),
       ],
     },
     ...c,
@@ -258,7 +300,11 @@ export function copyAllText(s: Session): string {
   const signer = (b: SignatureBox) => (b.signer?.trim() ? toUpperVi(b.signer) : "(chưa chọn)");
   const boxes = [
     { key: "koc" as const, box: koc, who: `KOC – Bên ${kocParty}` },
-    { key: "company" as const, box: company, who: `Công ty – Bên ${companyParty}` },
+    {
+      key: "company" as const,
+      box: company,
+      who: `Công ty – Bên ${companyParty}`,
+    },
   ].filter((b) => !b.box.removed);
   const boxLines = (key: "koc" | "company", b: SignatureBox) =>
     b.removed
@@ -269,6 +315,10 @@ export function copyAllText(s: Session): string {
           `   + Vị trí ký: ${boxDescription(s, key)}`,
           `   + Trang ký: ${b.page}`,
           `   + Tọa độ ô ký: ${boxCoords(s, key)}`,
+          ...boxParts(b).map(
+            (p) =>
+              `   + Ô “${p.label}”: x=${Math.round(p.x)}, y=${Math.round(p.y)}, rộng=${Math.round(p.w)}, cao=${Math.round(p.h)}`,
+          ),
         ];
   const section = (kind: "image" | "digital") => {
     const list = boxes.filter((b) => b.box.kind === kind);

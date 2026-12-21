@@ -1,6 +1,6 @@
 import * as pdfjs from "pdfjs-dist";
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
-import { activeBoxKeys, type SignatureBox } from "@pure/shared";
+import { activeBoxKeys, boxParts, type SignatureBox } from "@pure/shared";
 import { drawBoxesOnPdf, type PdfRect } from "./finalPdf";
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
@@ -22,6 +22,25 @@ function download(blob: Blob, name: string) {
 }
 
 const safeName = (s: string) => s.replace(/[^\p{L}\p{N} _-]/gu, "").trim() || "trang-ky";
+
+/** Divider and part names ("Chữ ký ảnh" | "Thông tin chữ ký ảnh", …) inside a box on a canvas. */
+function drawParts(ctx: CanvasRenderingContext2D, b: SignatureBox, scale: number, color: string) {
+  const [, info] = boxParts(b);
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 2;
+  ctx.setLineDash([6, 5]);
+  ctx.beginPath();
+  ctx.moveTo(info.x * scale, b.y * scale);
+  ctx.lineTo(info.x * scale, (b.y + b.h) * scale);
+  ctx.stroke();
+  ctx.fillStyle = color;
+  ctx.textAlign = "center";
+  ctx.font = `600 ${Math.round(9 * scale)}px -apple-system, sans-serif`;
+  ctx.textBaseline = "middle";
+  for (const p of boxParts(b)) ctx.fillText(p.label, (p.x + p.w / 2) * scale, (p.y + p.h / 2) * scale, p.w * scale - 8);
+  ctx.restore();
+}
 
 /** PNG of every page holding a signature box, boxes drawn on top. */
 export async function exportPng(
@@ -46,9 +65,10 @@ export async function exportPng(
       ctx.lineWidth = 4;
       ctx.setLineDash([12, 6]);
       ctx.strokeRect(b.x * scale, b.y * scale, b.w * scale, b.h * scale);
+      drawParts(ctx, b, scale, COLORS[key]);
       ctx.fillStyle = COLORS[key];
       ctx.font = "bold 28px -apple-system, sans-serif";
-      ctx.fillText(label, b.x * scale + 10, b.y * scale + 36);
+      ctx.fillText(label, b.x * scale, b.y * scale - 10);
     }
     const blob = await new Promise<Blob>((r, j) => canvas.toBlob((b) => (b ? r(b) : j(new Error("toBlob"))), "image/png"));
     download(blob, `${safeName(baseName)} - trang ${n}.png`);
@@ -82,9 +102,10 @@ export async function captureSignatureArea(
       ctx.lineWidth = 5;
       ctx.setLineDash([14, 7]);
       ctx.strokeRect(b.x * scale, b.y * scale, b.w * scale, b.h * scale);
+      drawParts(ctx, b, scale, COLORS[key]);
       ctx.fillStyle = COLORS[key];
       ctx.font = "bold 30px -apple-system, sans-serif";
-      ctx.fillText(key === "koc" ? "① KOC" : "② Công ty", b.x * scale + 10, b.y * scale + 38);
+      ctx.fillText(key === "koc" ? "① KOC" : "② Công ty", b.x * scale, b.y * scale - 12);
     }
     const { width, height } = page.getViewport({ scale: 1 });
     const x0 = Math.max(0, Math.min(...onPage.map((k) => boxes[k].x)) - margin);
@@ -152,6 +173,7 @@ export async function exportFinalPdf(
         width: Math.abs(x2 - x1),
         height: Math.abs(y2 - y1),
         color: key,
+        splitX: (vp.convertToPdfPoint(boxParts(b)[1].x, b.y) as [number, number])[0],
       });
     }
   }

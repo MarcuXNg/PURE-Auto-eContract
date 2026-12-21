@@ -9,6 +9,8 @@ export interface PdfRect {
   width: number;
   height: number;
   color: "koc" | "company";
+  /** x (PDF user space) of the line between the signature part and the info part, if any */
+  splitX?: number;
 }
 
 const COLORS = { koc: rgb(0.15, 0.39, 0.92), company: rgb(0.92, 0.35, 0.05) };
@@ -41,6 +43,15 @@ export async function drawBoxesOnPdf(bytes: Uint8Array, rects: PdfRect[]): Promi
       borderWidth: 1.5,
       borderDashArray: [5, 3],
     });
+    if (r.splitX !== undefined) {
+      page.drawLine({
+        start: { x: r.splitX, y: r.y },
+        end: { x: r.splitX, y: r.y + r.height },
+        color: COLORS[r.color],
+        thickness: 1,
+        dashArray: [3, 3],
+      });
+    }
   }
   return out.save();
 }

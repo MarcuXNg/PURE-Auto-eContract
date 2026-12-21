@@ -13,6 +13,7 @@ import {
   type Rect,
   type SignatureBox,
   type Source,
+  boxParts,
 } from "@pure/shared";
 import { PdfPreview } from "../components/PdfPreview";
 import { FieldRow, statusOf } from "../components/FieldRow";
@@ -21,7 +22,18 @@ import { SignatureShot } from "../components/SignatureShot";
 import { PartiesPanel } from "../components/PartiesPanel";
 import { SignerPicker } from "../components/SignerPicker";
 import { BoxGeometry } from "../components/BoxGeometry";
-import { boxDescription, copyAllText, moveBoxToPage, setBoxGeometry, documentName, editedTargets, issuesFor, nameAscii, type Form, type Session } from "../lib/form";
+import {
+  boxDescription,
+  copyAllText,
+  moveBoxToPage,
+  setBoxGeometry,
+  documentName,
+  editedTargets,
+  issuesFor,
+  nameAscii,
+  type Form,
+  type Session,
+} from "../lib/form";
 
 export function ResultScreen(props: {
   session: Session;
@@ -43,7 +55,11 @@ export function ResultScreen(props: {
   const errors = issues.filter((i) => i.level === "error");
   const of = (t: IssueTarget): Issue[] => issues.filter((i) => i.target === t);
   const st = (t: IssueTarget, key?: keyof typeof result.fields) =>
-    statusOf({ issues: of(t), edited: edited.includes(t), confidence: key ? result.fields[key].confidence : undefined });
+    statusOf({
+      issues: of(t),
+      edited: edited.includes(t),
+      confidence: key ? result.fields[key].confidence : undefined,
+    });
   const note = (key: keyof typeof result.fields, t: IssueTarget) =>
     edited.includes(t) ? undefined : result.fields[key].note;
 
@@ -81,7 +97,9 @@ export function ResultScreen(props: {
         <div className="alert alert-ok">✅ Dữ liệu hợp lệ – bấm “Xem lại bản cuối” để soát lần cuối</div>
       )}
       {result.notice && <div className="alert alert-warning">⚠ {result.notice}</div>}
-      {result.ocr && <div className="alert alert-warning">⚠ PDF dạng ảnh scan – app đọc bằng OCR, soát kỹ từng dòng.</div>}
+      {result.ocr && (
+        <div className="alert alert-warning">⚠ PDF dạng ảnh scan – app đọc bằng OCR, soát kỹ từng dòng.</div>
+      )}
 
       <div className="columns">
         <PdfPreview
@@ -96,7 +114,10 @@ export function ResultScreen(props: {
           editable
           onBoxChange={setBox}
           highlight={highlight}
-          edited={{ koc: edited.includes("signatureKoc"), company: edited.includes("signatureCompany") }}
+          edited={{
+            koc: edited.includes("signatureKoc"),
+            company: edited.includes("signatureCompany"),
+          }}
           footer={<SignatureShot doc={session.doc} boxes={form.signatures} fileBase={documentName(form)} />}
         />
 
@@ -113,7 +134,11 @@ export function ResultScreen(props: {
                     className={`input-${st("nameAscii")}`}
                     value={nameAscii(form)}
                     onChange={(e) =>
-                      set({ nameAsciiOverride: stripDiacritics(e.target.value).toUpperCase().replace(/[^A-Z0-9]/g, "") })
+                      set({
+                        nameAsciiOverride: stripDiacritics(e.target.value)
+                          .toUpperCase()
+                          .replace(/[^A-Z0-9]/g, ""),
+                      })
                     }
                   />
                   <CopyButton value={nameAscii(form)} label="" />
@@ -186,7 +211,13 @@ export function ResultScreen(props: {
             source={result.fields.birthDate?.source}
             onShowSource={showSource}
           >
-            <input className="mono" inputMode="numeric" placeholder="ngày/tháng/năm – không bắt buộc" value={form.birthDate} onChange={(e) => set({ birthDate: e.target.value })} />
+            <input
+              className="mono"
+              inputMode="numeric"
+              placeholder="ngày/tháng/năm – không bắt buộc"
+              value={form.birthDate}
+              onChange={(e) => set({ birthDate: e.target.value })}
+            />
           </FieldRow>
 
           <FieldRow
@@ -207,7 +238,12 @@ export function ResultScreen(props: {
             copyValue={pickCccd ? undefined : normalizeCccd(form.cccd)}
             issues={cccdIssues}
             note={pickCccd ? result.fields.cccd.note : undefined}
-            source={pickCccd ? undefined : result.fields.cccd.candidates?.find((c) => c.value === normalizeCccd(form.cccd))?.source ?? result.fields.cccd.source}
+            source={
+              pickCccd
+                ? undefined
+                : (result.fields.cccd.candidates?.find((c) => c.value === normalizeCccd(form.cccd))?.source ??
+                  result.fields.cccd.source)
+            }
             onShowSource={showSource}
           >
             {pickCccd ? (
@@ -224,7 +260,9 @@ export function ResultScreen(props: {
                       }}
                     />
                     <span className="mono">{maskCccd(c.value)}</span>
-                    <span className="muted small">– Trang {c.source.page}, {c.label}</span>
+                    <span className="muted small">
+                      – Trang {c.source.page}, {c.label}
+                    </span>
                     <button type="button" className="link" onClick={() => showSource(c.source)}>
                       Xem
                     </button>
@@ -283,7 +321,13 @@ export function ResultScreen(props: {
             source={result.fields.contractDate?.source}
             onShowSource={showSource}
           >
-            <input className="mono" inputMode="numeric" placeholder="ngày/tháng/năm, ví dụ 12/11/2026" value={form.contractDate} onChange={(e) => set({ contractDate: e.target.value })} />
+            <input
+              className="mono"
+              inputMode="numeric"
+              placeholder="ngày/tháng/năm, ví dụ 12/11/2026"
+              value={form.contractDate}
+              onChange={(e) => set({ contractDate: e.target.value })}
+            />
           </FieldRow>
 
           <FieldRow label="Phương thức ký" copyValue="EKYC">
@@ -295,8 +339,8 @@ export function ResultScreen(props: {
           <div className="sig-section">
             <h4>Vị trí ô ký</h4>
             <p className="muted small hint">
-              PDF có {result.pageCount} trang. Với từng ô: chọn trang, chọn người ký, rồi kéo ô trên trang bên trái (kéo góc
-              ◢ để đổi kích thước) hoặc gõ số X, Y, Rộng, Cao.
+              PDF có {result.pageCount} trang. Với từng ô: chọn trang, chọn người ký, rồi kéo ô trên trang bên trái (kéo
+              góc ◢ để đổi kích thước) hoặc gõ số X, Y, Rộng, Cao.
             </p>
             {(["koc", "company"] as const).map((which) => {
               const t = which === "koc" ? "signatureKoc" : "signatureCompany";
@@ -317,7 +361,12 @@ export function ResultScreen(props: {
                           setBox(
                             which,
                             target === original.page
-                              ? { ...original, signer: box.signer, kind: box.kind, removed: box.removed } // back to where the app found it
+                              ? {
+                                  ...original,
+                                  signer: box.signer,
+                                  kind: box.kind,
+                                  removed: box.removed,
+                                } // back to where the app found it
                               : moveBoxToPage(box, target, result.pages[target - 1]!),
                           );
                           setPage(target);
@@ -347,39 +396,52 @@ export function ResultScreen(props: {
                     </button>
                   </div>
                   {box.removed ? (
-                    <div className="muted small">Đã xóa ô ký này – không vẽ trên PDF, không có trong Copy tất cả / JSON.</div>
+                    <div className="muted small">
+                      Đã xóa ô ký này – không vẽ trên PDF, không có trong Copy tất cả / JSON.
+                    </div>
                   ) : (
                     <>
-                  <div className="kind-toggle" role="radiogroup" aria-label={`Loại chữ ký ô ${which === "koc" ? "KOC" : "Công ty"}`}>
-                    {(["image", "digital"] as const).map((k) => (
-                      <button
-                        key={k}
-                        type="button"
-                        role="radio"
-                        aria-checked={box.kind === k}
-                        className={box.kind === k ? "on" : ""}
-                        onClick={() => setBox(which, { ...box, kind: k })}
+                      <div
+                        className="kind-toggle"
+                        role="radiogroup"
+                        aria-label={`Loại chữ ký ô ${which === "koc" ? "KOC" : "Công ty"}`}
                       >
-                        {k === "image" ? "🖼 Chữ ký ảnh" : "🔏 Chữ ký số (con dấu + chữ ký)"}
-                      </button>
-                    ))}
-                  </div>
-                  <SignerPicker
-                    which={which}
-                    people={result.people ?? []}
-                    value={box.signer ?? ""}
-                    onChange={(signer) => setBox(which, { ...box, signer })}
-                  />
-                  <BoxGeometry
-                    which={which}
-                    box={box}
-                    page={result.pages[box.page - 1]!}
-                    onChange={(change) => {
-                      setBox(which, setBoxGeometry(box, change, result.pages[box.page - 1]!));
-                      setPage(box.page);
-                    }}
-                  />
-                  <div className="muted small">{boxDescription(session, which)}</div>
+                        {(["image", "digital"] as const).map((k) => (
+                          <button
+                            key={k}
+                            type="button"
+                            role="radio"
+                            aria-checked={box.kind === k}
+                            className={box.kind === k ? "on" : ""}
+                            onClick={() => setBox(which, { ...box, kind: k })}
+                          >
+                            {k === "image" ? "🖼 Chữ ký ảnh" : "🔏 Chữ ký số (con dấu + chữ ký)"}
+                          </button>
+                        ))}
+                      </div>
+                      <div className="part-map" aria-label={`Ô ký ${which === "koc" ? "KOC" : "Công ty"} gồm 2 phần`}>
+                        {boxParts(box).map((p, i) => (
+                          <span key={p.label} className={`part-cell part-${i ? "info" : "sign"}`}>
+                            <b>{i ? "ℹ️" : box.kind === "digital" ? "🔏" : "🖼"}</b> {p.label}
+                          </span>
+                        ))}
+                      </div>
+                      <SignerPicker
+                        which={which}
+                        people={result.people ?? []}
+                        value={box.signer ?? ""}
+                        onChange={(signer) => setBox(which, { ...box, signer })}
+                      />
+                      <BoxGeometry
+                        which={which}
+                        box={box}
+                        page={result.pages[box.page - 1]!}
+                        onChange={(change) => {
+                          setBox(which, setBoxGeometry(box, change, result.pages[box.page - 1]!));
+                          setPage(box.page);
+                        }}
+                      />
+                      <div className="muted small">{boxDescription(session, which)}</div>
                     </>
                   )}
                   {of(t).map((i) => (

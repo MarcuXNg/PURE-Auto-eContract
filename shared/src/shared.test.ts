@@ -153,3 +153,15 @@ describe("dates and deleted boxes", () => {
     expect(validateForm({ ...base, signatures: both }, pages).some((i) => i.level === "error")).toBe(true);
   });
 });
+
+describe("boxParts", () => {
+  it("splits a box into the signature half and the info half, named by signature type", async () => {
+    const { boxParts } = await import("./schema.js");
+    const b = { x: 100, y: 50, w: 200, h: 80 };
+    expect(boxParts({ ...b, kind: "image" })).toEqual([
+      { label: "Chữ ký ảnh", x: 100, y: 50, w: 100, h: 80 },
+      { label: "Thông tin chữ ký ảnh", x: 200, y: 50, w: 100, h: 80 },
+    ]);
+    expect(boxParts({ ...b, kind: "digital" }).map((p) => p.label)).toEqual(["Con dấu/Chữ ký", "Thông tin chữ ký số"]);
+  });
+});

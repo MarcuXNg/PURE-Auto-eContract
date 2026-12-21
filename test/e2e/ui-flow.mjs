@@ -79,6 +79,13 @@ step("document name updates live");
 
 // Go to the signature page, then drag the company signature box down a bit
 await page.locator(".sig-row button").first().click();
+// Remember where the app placed both boxes, to put them back after the editing tests (screenshots show the real placement)
+const GEO = ["X", "Y", "Rộng", "Cao"];
+const auto = {};
+for (const w of ["KOC", "Công ty"]) {
+  auto[w] = {};
+  for (const n of GEO) auto[w][n] = await page.getByLabel(`${n} ô ký ${w}`).inputValue();
+}
 const box = page.locator(".sigbox").nth(1);
 const bb = await box.boundingBox();
 await page.mouse.move(bb.x + 20, bb.y + 10);
@@ -120,6 +127,16 @@ await page.mouse.move(handle.x - 40, handle.y + 20, { steps: 5 });
 await page.mouse.up();
 assert.ok(Number(await geo("Rộng", "KOC").inputValue()) < wBefore);
 step("resize handle changes the box size");
+
+// Put both boxes back where the app found them
+for (const w of ["KOC", "Công ty"]) {
+  for (const n of ["Rộng", "Cao", "X", "Y"]) {
+    await geo(n, w).fill(auto[w][n]);
+    await geo(n, w).press("Enter");
+  }
+  for (const n of GEO) assert.equal(await geo(n, w).inputValue(), auto[w][n]);
+}
+step("boxes can be typed back to the found position");
 
 // Signers come from the names read in the PDF; kind defaults: KOC = image, company = digital
 assert.equal(await page.getByLabel("Người ký ô KOC", { exact: true }).inputValue(), "MÁ HỒNG ANH");
@@ -196,6 +213,11 @@ assert.equal(json.ben_cong_tac_vien.cccd.so, "001234567899"); // the corrected C
 assert.equal(json.econtract.ten_tai_lieu, "PURE - HDDV - HONGANH - DOVE T11");
 assert.equal(json.thu_lao.tong_gia_tri, null); // not in this PDF → null, never invented
 step("copy all uses the 'Tên tài liệu / Người ký' format and ends with the contract JSON");
+assert.match(all, /^ {3}\+ Ô “Chữ ký ảnh”: x=\d+, y=\d+, rộng=\d+, cao=\d+$/m);
+assert.match(all, /^ {3}\+ Ô “Thông tin chữ ký ảnh”: /m);
+assert.match(all, /^ {3}\+ Ô “Con dấu\/Chữ ký”: /m);
+assert.match(all, /^ {3}\+ Ô “Thông tin chữ ký số”: /m);
+assert.deepEqual(json.econtract.o_ky[1].vung.map((v) => v.ten), ["Con dấu/Chữ ký", "Thông tin chữ ký số"]);
 assert.match(all, /^- Ngày hợp đồng: 05\/11\/2026$/m); // "Ngày 05 tháng 11 năm 2026" in this PDF
 assert.match(all, /^ {3}\+ Ngày sinh: \(không có trong hợp đồng\)$/m);
 

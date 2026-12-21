@@ -54,6 +54,33 @@ export const signatureBoxSchema = rectSchema.extend({
 export const SIGNATURE_KIND_LABEL = { image: "Chữ ký ảnh", digital: "Chữ ký số (con dấu + chữ ký)" } as const;
 export type SignatureBox = z.infer<typeof signatureBoxSchema>;
 export type BoxKey = "koc" | "company";
+
+/** The two parts inside a signature box, as MobiFone eContract names them per signature type. */
+export const BOX_PART_LABELS = {
+  image: ["Chữ ký ảnh", "Thông tin chữ ký ảnh"],
+  digital: ["Con dấu/Chữ ký", "Thông tin chữ ký số"],
+} as const;
+
+export interface BoxPart {
+  label: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/**
+ * Split a box into [signature part, info part]: left half = the signature (image, or stamp + signature),
+ * right half = the signature information. No signature type chosen yet = labelled as image.
+ */
+export function boxParts(b: Pick<SignatureBox, "x" | "y" | "w" | "h" | "kind">): [BoxPart, BoxPart] {
+  const [sign, info] = BOX_PART_LABELS[b.kind ?? "image"];
+  const half = b.w / 2;
+  return [
+    { label: sign, x: b.x, y: b.y, w: half, h: b.h },
+    { label: info, x: b.x + half, y: b.y, w: b.w - half, h: b.h },
+  ];
+}
 /** The boxes the user kept (not deleted), in order KOC, company. */
 export const activeBoxKeys = (s: { koc: SignatureBox; company: SignatureBox }): BoxKey[] =>
   (["koc", "company"] as const).filter((k) => !s[k].removed);

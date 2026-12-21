@@ -262,3 +262,19 @@ kbd { border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4p
 .contract-json pre { max-height: 360px; overflow: auto; background: #0f172a; color: #e2e8f0; padding: 10px; border-radius: 8px; font-size: 12px; white-space: pre-wrap; word-break: break-word; }
 
 .link.danger { color: #b42318; }
+.sigbox { padding: 0; overflow: visible; }
+.sigbox .sigtab {
+  position: absolute; left: -3px; bottom: 100%; margin-bottom: 1px; display: flex; gap: 6px; align-items: center;
+  max-width: calc(100% + 6px); box-sizing: border-box; overflow: hidden; padding: 1px 7px; border-radius: 4px 4px 0 0; color: #fff; font-size: 11px; line-height: 16px;
+  white-space: nowrap; pointer-events: none;
+}
+.sigbox .sigtab .signer-name { display: inline; min-width: 0; flex: 1 1 auto; font-size: 11px; opacity: 1; overflow: hidden; text-overflow: ellipsis; }
+.sigbox .sigparts { position: absolute; inset: 0; display: flex; pointer-events: none; }
+.sigbox .sigpart {
+  flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; padding: 2px 4px;
+  font-size: 10px; font-weight: 600; text-align: center; line-height: 1.2; overflow: hidden;
+}
+.sigbox .sigpart.info { border-left: 2px dashed currentColor; background: color-mix(in srgb, currentColor 10%, transparent); }
+.part-map { display: flex; max-width: 420px; border: 2px dashed var(--line); border-radius: 6px; margin: 6px 0; font-size: 12px; }
+.part-cell { flex: 1; padding: 6px 8px; text-align: center; }
+.part-cell + .part-cell { border-left: 2px dashed var(--line); background: #f9fafb; }

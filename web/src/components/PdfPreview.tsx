@@ -1,7 +1,7 @@
 import { setBoxGeometry } from "../lib/form";
 import { useEffect, useRef, useState, type PointerEvent as RPointerEvent, type ReactNode } from "react";
 import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
-import type { Rect, SignatureBox } from "@pure/shared";
+import { type Rect, type SignatureBox, boxParts } from "@pure/shared";
 import { COLORS } from "../lib/pdf";
 
 type Which = "koc" | "company";
@@ -48,15 +48,25 @@ export function PdfPreview(props: {
     };
   }, [doc, page, scale]);
 
-  const drag = useRef<{ which: Which; mode: "move" | "resize"; startX: number; startY: number; box: SignatureBox } | null>(
-    null,
-  );
+  const drag = useRef<{
+    which: Which;
+    mode: "move" | "resize";
+    startX: number;
+    startY: number;
+    box: SignatureBox;
+  } | null>(null);
 
   const onPointerDown = (which: Which, mode: "move" | "resize") => (e: RPointerEvent<HTMLDivElement>) => {
     if (!editable) return;
     e.stopPropagation();
     (e.currentTarget.closest(".sigbox") as HTMLElement).setPointerCapture(e.pointerId);
-    drag.current = { which, mode, startX: e.clientX, startY: e.clientY, box: boxes[which] };
+    drag.current = {
+      which,
+      mode,
+      startX: e.clientX,
+      startY: e.clientY,
+      box: boxes[which],
+    };
   };
   const onPointerMove = (e: RPointerEvent<HTMLDivElement>) => {
     const d = drag.current;
@@ -112,16 +122,29 @@ export function PdfPreview(props: {
               <div
                 key={which}
                 className={`sigbox ${editable ? "draggable" : ""}`}
-                style={{ ...style(b), borderColor: COLORS[which], color: COLORS[which] }}
+                style={{
+                  ...style(b),
+                  borderColor: COLORS[which],
+                  color: COLORS[which],
+                }}
                 onPointerDown={onPointerDown(which, "move")}
                 onPointerMove={onPointerMove}
                 onPointerUp={onPointerUp}
                 title={editable ? "Kéo để chỉnh vị trí · kéo góc ◢ để đổi kích thước" : undefined}
               >
-                <strong>{which === "koc" ? "①" : "②"}</strong> {which === "koc" ? "KOC" : "Công ty"}
-                {edited?.[which] ? " ✏️" : ""}
-                {b.kind && <span className="kind-tag">{b.kind === "image" ? "🖼 ảnh" : "🔏 số"}</span>}
-                {b.signer && <span className="signer-name">{b.signer}</span>}
+                <div className="sigtab" style={{ background: COLORS[which] }}>
+                  <strong>{which === "koc" ? "① KOC" : "② Công ty"}</strong>
+                  {b.kind && <span>{b.kind === "image" ? "🖼 ảnh" : "🔏 số"}</span>}
+                  {b.signer && <span className="signer-name">{b.signer}</span>}
+                  {edited?.[which] ? <span>✏️</span> : null}
+                </div>
+                <div className="sigparts" aria-hidden="true">
+                  {boxParts(b).map((p, i) => (
+                    <span key={p.label} className={`sigpart${i ? " info" : ""}`}>
+                      {p.label}
+                    </span>
+                  ))}
+                </div>
                 {editable && (
                   <div
                     className="resize"
@@ -153,7 +176,16 @@ export function PdfPreview(props: {
                   const bw = Math.min(b.w, size.width * 0.45);
                   const bh = Math.min(b.h, size.height * 0.2);
                   const x = w === "company" ? size.width * 0.1 : size.width * 0.9 - bw;
-                  onBoxChange(w, { ...b, page, x, y: size.height * 0.6, w: bw, h: bh, found: false, anchor: null });
+                  onBoxChange(w, {
+                    ...b,
+                    page,
+                    x,
+                    y: size.height * 0.6,
+                    w: bw,
+                    h: bh,
+                    found: false,
+                    anchor: null,
+                  });
                 }}
               >
                 Đặt ô {w === "koc" ? "① KOC" : "② Công ty"} vào trang này
