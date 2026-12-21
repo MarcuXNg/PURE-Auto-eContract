@@ -230,15 +230,20 @@ git config --global user.email "email-cua-ban@pure.vn"
 ### Bước 5 – Tải app về máy
 
 ```bash
-cd ~/Documents
+cd ~
 git clone https://github.com/MarcuXNg/PURE-Auto-eContract.git
 ```
 
-App nằm ở thư mục **Documents › PURE-Auto-eContract**.
+App nằm ở **thư mục nhà** (thư mục mang tên tài khoản Mac của bạn) › **PURE-Auto-eContract**.
+Mở trong Finder: bấm `⇧ Shift` + `⌘ Command` + `H`.
+
+> **Vì sao không để trong Documents (Tài liệu) hay Downloads (Tải về)?**
+> Documents có thể đang đồng bộ iCloud, khi đó lịch sử hợp đồng (tên đối tác) bị đưa lên iCloud.
+> Downloads hay bị dọn dẹp, dễ xóa nhầm app.
 
 ### Bước 6 – Tạo nút bấm trên Desktop
 
-1. Mở **Finder** → **Documents** → **PURE-Auto-eContract** → **scripts**.
+1. Mở **Finder** → bấm `⇧ Shift` + `⌘ Command` + `H` (thư mục nhà) → **PURE-Auto-eContract** → **scripts**.
 2. **Chuột phải** vào **`Cài lối tắt Desktop.command`** → chọn **Mở (Open)**.
 3. Lần đầu macOS có thể cảnh báo *“không thể xác minh nhà phát triển”*:
    - Bấm **Mở / Open** nếu có nút đó, **hoặc**
