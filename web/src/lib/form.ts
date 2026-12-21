@@ -99,6 +99,15 @@ export function editedTargets(s: Session): IssueTarget[] {
   return out;
 }
 
+/** Move a box to another page, keeping its relative position and size (clamped inside the page). */
+export function moveBoxToPage(box: SignatureBox, page: number, size: { width: number; height: number }): SignatureBox {
+  const from = { w: box.w, h: box.h };
+  const w = Math.min(from.w, size.width * 0.9);
+  const h = Math.min(from.h, size.height * 0.5);
+  const clamp = (v: number, max: number) => Math.min(Math.max(v, 0), max);
+  return { ...box, page, w, h, x: clamp(box.x, size.width - w), y: clamp(box.y, size.height - h), found: false, anchor: null };
+}
+
 export function boxSide(box: SignatureBox, pageWidth: number): string {
   return box.x + box.w / 2 < pageWidth / 2 ? "bên TRÁI" : "bên PHẢI";
 }

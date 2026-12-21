@@ -88,6 +88,15 @@ await page.mouse.up();
 await page.getByText("bạn đã kéo lại vị trí").waitFor();
 step("signature box drag");
 
+// Choose another page for the KOC box with the page selector, then move it back
+await page.getByLabel("Trang đặt ô ký KOC").selectOption("1");
+await page.getByText("Trang 1 / 2").waitFor();
+assert.equal(await page.locator(".sigbox").count(), 1);
+await page.getByLabel("Trang đặt ô ký KOC").selectOption("2");
+await page.getByText("Trang 2 / 2").waitFor();
+assert.equal(await page.locator(".sigbox").count(), 2);
+step("page selector moves a signature box between pages");
+
 await page.getByRole("button", { name: "Xem lại bản cuối ►" }).click();
 await page.getByText("Thông tin cuối cùng").waitFor();
 await page.waitForTimeout(800);

@@ -25,6 +25,13 @@ export function UploadScreen({ onLoaded }: { onLoaded: (s: Session) => void }) {
     try {
       const bytes = new Uint8Array(await file.arrayBuffer());
       const [extracted, doc] = await Promise.all([api.extract(file), loadPdf(bytes)]);
+      // Page count is read from the PDF structure twice (pdf-lib on the server, pdf.js here). They must agree.
+      if (extracted.pageCount !== doc.numPages) {
+        doc.destroy();
+        throw new Error(
+          `Không xác định chắc số trang (đọc được ${extracted.pageCount} và ${doc.numPages}). File PDF có thể bị lỗi – tải lại PDF từ Google Docs.`,
+        );
+      }
       // Page sizes exactly as pdf.js displays them (rotation and crop applied).
       const pages = await Promise.all(
         Array.from({ length: doc.numPages }, async (_, i) => {

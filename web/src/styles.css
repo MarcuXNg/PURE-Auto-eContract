@@ -182,3 +182,10 @@ footer {
 .alert-update { background: #eff6ff; color: #1e3a8a; border: 1px solid #bfdbfe; }
 .alert-update ol { margin: 8px 0; padding-left: 20px; }
 .settings .actions.left { margin: 8px 0 12px; }
+.sig-line { display: flex; align-items: center; gap: 12px; }
+.sig-name { min-width: 90px; }
+.sig-koc { color: #2563eb; }
+.sig-company { color: #ea580c; }
+.page-select { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+.page-select select { font: inherit; padding: 4px 8px; border-radius: 6px; border: 1px solid #d1d5db; background: #fff; }
+.hint { margin: 0 0 4px; }

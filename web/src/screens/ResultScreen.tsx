@@ -18,7 +18,7 @@ import { PdfPreview } from "../components/PdfPreview";
 import { FieldRow, statusOf } from "../components/FieldRow";
 import { CopyButton } from "../components/CopyButton";
 import { SignatureShot } from "../components/SignatureShot";
-import { boxDescription, copyAllText, documentName, editedTargets, issuesFor, nameAscii, type Form, type Session } from "../lib/form";
+import { boxDescription, copyAllText, moveBoxToPage, documentName, editedTargets, issuesFor, nameAscii, type Form, type Session } from "../lib/form";
 
 export function ResultScreen(props: {
   session: Session;
@@ -244,14 +244,42 @@ export function ResultScreen(props: {
           </FieldRow>
 
           <div className="sig-section">
-            <h4>Vị trí ô ký (đặt tay trên MobiFone)</h4>
+            <h4>Vị trí ô ký</h4>
+            <p className="muted small hint">
+              PDF có {result.pageCount} trang. Chọn trang cho từng ô, rồi kéo ô trên trang bên trái tới chỗ muốn ký.
+            </p>
             {(["koc", "company"] as const).map((which) => {
               const t = which === "koc" ? "signatureKoc" : "signatureCompany";
+              const box = form.signatures[which];
               return (
                 <div key={which} className="sig-row">
-                  <button type="button" className="link" onClick={() => setPage(form.signatures[which].page)}>
-                    {which === "koc" ? "① KOC" : "② Công ty"}: {boxDescription(session, which)}
-                  </button>
+                  <div className="sig-line">
+                    <strong className={`sig-name sig-${which}`}>{which === "koc" ? "① KOC" : "② Công ty"}</strong>
+                    <label className="page-select">
+                      Trang
+                      <select
+                        aria-label={`Trang đặt ô ký ${which === "koc" ? "KOC" : "Công ty"}`}
+                        value={box.page}
+                        onChange={(e) => {
+                          const target = Number(e.target.value);
+                          setBox(which, moveBoxToPage(box, target, result.pages[target - 1]!));
+                          setPage(target);
+                          setHighlight(null);
+                        }}
+                      >
+                        {result.pages.map((_, i) => (
+                          <option key={i + 1} value={i + 1}>
+                            {i + 1}
+                          </option>
+                        ))}
+                      </select>
+                      <span className="muted">/ {result.pageCount}</span>
+                    </label>
+                    <button type="button" className="link" onClick={() => setPage(box.page)}>
+                      Xem
+                    </button>
+                  </div>
+                  <div className="muted small">{boxDescription(session, which)}</div>
                   {of(t).map((i) => (
                     <div key={i.message} className={`msg msg-${i.level}`}>
                       └ {i.message}

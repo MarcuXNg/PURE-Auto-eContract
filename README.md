@@ -65,6 +65,8 @@ Tải PDF từ Google Docs ─► Kéo thả vào app ─► Soát / sửa / ké
 
 - Kéo thả PDF hoặc bấm **Chọn file PDF**. Chỉ nhận `.pdf`, tối đa 20MB.
 - PDF lỗi hoặc có mật khẩu → báo lỗi rõ ràng (“PDF đang đặt mật khẩu – bỏ mật khẩu rồi tải lại”).
+- **Số trang đọc chính xác từ cấu trúc file PDF, không đoán**: đếm 2 lần độc lập (pdf-lib trên server,
+  pdf.js trên trình duyệt). Hai số lệch nhau → app chặn lại, yêu cầu tải lại PDF.
 - Bên dưới hiện 5 hợp đồng làm gần nhất.
 
 ### 2.2 Màn Kết quả – soát & sửa
@@ -74,8 +76,9 @@ Tải PDF từ Google Docs ─► Kéo thả vào app ─► Soát / sửa / ké
 **Bên trái – xem trước PDF**
 - Vẽ đúng trang PDF, chuyển trang ◄ ►, phóng to/thu nhỏ 🔍.
 - **2 ô ký** được khoanh sẵn: ① KOC (xanh), ② Công ty (cam). **Kéo ô để chỉnh vị trí**; ô đã kéo có dấu ✏️.
-- **Muốn ký ở trang khác:** chuyển ◄ ► tới trang đó → bấm **“Đặt ô ① KOC vào trang này”** (hoặc **② Công ty**)
-  → kéo ô vào đúng chỗ. Hai ô có thể nằm ở hai trang khác nhau.
+- **Chọn trang ký:** ở mục **Vị trí ô ký** (bên phải), mỗi ô có ô chọn **Trang [▾]** → chọn trang muốn ký,
+  khung xem trước tự nhảy tới trang đó → **kéo ô** tới chỗ muốn ký. Hai ô có thể nằm ở hai trang khác nhau.
+  (Hoặc chuyển ◄ ► tới trang đó rồi bấm **“Đặt ô … vào trang này”** dưới khung xem trước.)
 - **📷 Copy ảnh vùng 2 ô ký** / **⬇ Tải ảnh vùng 2 ô ký** (xem [2.6](#26-chụp-vùng-2-ô-ký)).
 
 **Bên phải – thông tin copy sang MobiFone** (mỗi dòng có nút 📋 copy riêng)
@@ -90,7 +93,7 @@ Tải PDF từ Google Docs ─► Kéo thả vào app ─► Soát / sửa / ké
 | **Email** | Kiểm tra đúng định dạng. |
 | **CCCD** | Luôn giữ số 0 ở đầu. Hiển thị che `0012••••7890`, bấm 👁 để hiện/sửa. Nút copy vẫn copy đủ 12 số. |
 | **Phương thức ký** | Cố định `EKYC`. |
-| **Vị trí ô ký** | Ví dụ “Trang 2 · bên PHẢI · dưới ‘ĐẠI DIỆN BÊN B’”. Bấm vào để nhảy tới trang ký. |
+| **Vị trí ô ký** | Chọn **trang** cho từng ô, kéo ô trên trang tới chỗ muốn ký. Mô tả ví dụ “Trang 2 · bên PHẢI · dưới ‘ĐẠI DIỆN BÊN B’”. |
 
 **Nhãn độ tin cậy** cạnh mỗi trường:
 
