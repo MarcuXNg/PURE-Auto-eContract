@@ -12,17 +12,25 @@ interface Section {
 }
 
 const PARTY_HEADING = /^\s*(?:[IVX]+\.\s*|\d+\.\s*)?(?:BÊN|Bên)\s+([AB])\b/;
-const BODY_START = /^\s*(?:ĐIỀU|Điều)\s*\d|^\s*(?:XÉT RẰNG|Xét rằng|Sau khi|Hai bên|HAI BÊN|Các bên|CÁC BÊN)/;
+/** First line of the contract body: any "Điều …" (1, I, khoản…) or a common opening phrase. */
+const BODY_START = /^\s*(?:ĐIỀU|Điều)(?![\p{L}])|^\s*(?:XÉT RẰNG|Xét rằng|Sau khi|Hai bên|HAI BÊN|Các bên|CÁC BÊN)/u;
 const COMPANY_HINT = /CÔNG\s*TY|C[ôo]ng\s*ty|TNHH|CỔ\s*PHẦN|Cổ\s*phần|Mã\s*số\s*thuế|MST\b|Mã\s*số\s*doanh\s*nghiệp|Giấy\s*CNĐKDN/;
 const CCCD_LABEL = /CCCD|CMND|CMT|Căn\s*cước|căn\s*cước|định\s*danh|ĐDCN|Hộ\s*chiếu|hộ\s*chiếu|Passport/i;
 const NOT_CCCD_LABEL = /tài\s*khoản|STK|Số\s*TK|điện\s*thoại|SĐT|ĐT\s*:|Tel|Hotline|MST|Mã\s*số\s*thuế|Mã\s*số\s*doanh\s*nghiệp|Fax/i;
+/** Name label at the start of a segment (or after "–", ",", ";"); honorifics only as whole words ("Công" ≠ "Ông"). */
 const NAME_LABEL =
-  /(?:Họ\s*(?:và\s*)?tên(?:\s*KOC)?|Ông\s*\/\s*Bà|Ông\/Bà|Tên\s*KOC|Tên\s*cá\s*nhân|Người\s*đại\s*diện|Đại\s*diện(?:\s*bởi)?|Ông|Bà)\s*[:：]?\s*/i;
+  /(?:^|\t|[–\-,;]\s*)\s*(?:Họ\s*(?:và\s*)?tên(?:\s*KOC)?|Tên\s*KOC|Tên\s*cá\s*nhân|Người\s*đại\s*diện|Đại\s*diện(?:\s*bởi)?|Ông\s*\/\s*Bà|Ông|Bà)(?![\p{L}])\s*[:：]?\s*/iu;
+/** Words that describe a party, never part of a person's name. */
+const NOT_A_NAME = /^(?:BÊN|Bên)(?![\p{L}])|CUNG\s*CẤP|DỊCH\s*VỤ|THUÊ|SỬ\s*DỤNG|KOC|CÔNG\s*TY|TNHH|CỔ\s*PHẦN|THÔNG\s*TIN/iu;
 const NAME_STOP = /\s*(?:[,;(–-]|\t|Chức\s*vụ|Sinh\s*ngày|Ngày\s*sinh|Năm\s*sinh|Giới\s*tính|Quốc\s*tịch|CCCD|CMND|Số\s*CCCD).*$/i;
 const NAME_VALUE = /^[\p{L}]+(?:\s+[\p{L}]+){1,5}$/u;
 const EMAIL = /[A-Z0-9._%+-]+@[A-Z0-9-]+(?:\.[A-Z0-9-]+)*\.[A-Z]{2,}/gi;
 const ID12 = /(?<![\d.])(\d{3})[ .]?(\d{3})[ .]?(\d{3})[ .]?(\d{3})(?![\d])/g;
-const BRAND_LABEL = /(?:Nhãn\s*hàng|Thương\s*hiệu|Brand)\s*[:：]?\s*\t?\s*([^\t,.;()\n]+)/i;
+const BRAND_LABELS = [
+  /(?:^|\t|\.\s)\s*Nhãn\s*hàng\s*(?:[:：]|\t)\s*([^\t,.;()\n]+)/i,
+  /Nhãn\s*hàng\s*[:：]\s*([^\t,.;()\n]+)/i,
+  /(?:Thương\s*hiệu|Brand)\s*(?:[:：]|\t)\s*([^\t,.;()\n]+)/i,
+];
 const SIGN_ANCHOR = /(?:ĐẠI\s*DIỆN\s*)?BÊN\s*([AB])\b/i;
 
 function sourceOf(line: Line, seg?: Segment): Source {
@@ -32,7 +40,9 @@ function sourceOf(line: Line, seg?: Segment): Source {
 
 /** Split the header into "Bên A" / "Bên B" sections (before the first article). */
 function findSections(lines: Line[]): Section[] {
-  const bodyAt = lines.findIndex((l) => BODY_START.test(l.text));
+  const firstHead = lines.findIndex((l) => PARTY_HEADING.test(l.text));
+  if (firstHead === -1) return [];
+  const bodyAt = lines.findIndex((l, i) => i > firstHead && BODY_START.test(l.text));
   const limit = bodyAt === -1 ? lines.length : bodyAt;
   const heads: { party: Party; i: number }[] = [];
   for (let i = 0; i < limit; i++) {
@@ -46,7 +56,10 @@ function findSections(lines: Line[]): Section[] {
 }
 
 /** Which party is the KOC: the one whose section does NOT look like a company. */
-function partyRoles(sections: Section[]): { koc: Party; company: Party; sure: boolean } {
+type Roles = { koc: Party; company: Party; sure: boolean };
+const UNSURE_ROLES = "Không chắc bên nào là KOC – soát lại";
+
+function partyRoles(sections: Section[]): Roles {
   const isCompany = (p: Party) => sections.find((s) => s.party === p)?.lines.some((l) => COMPANY_HINT.test(l.text)) ?? false;
   const a = isCompany("A");
   const b = isCompany("B");
@@ -66,7 +79,7 @@ function cleanName(raw: string): string | null {
     .replace(/[.:]+$/, "")
     .replace(/\s+/g, " ")
     .trim();
-  return NAME_VALUE.test(v) ? toUpperVi(v) : null;
+  return NAME_VALUE.test(v) && !NOT_A_NAME.test(v) ? toUpperVi(v) : null;
 }
 
 function findName(koc: Section | undefined, rolesSure: boolean, signName: { value: string; source: Source } | null): Field {
@@ -79,13 +92,14 @@ function findName(koc: Section | undefined, rolesSure: boolean, signName: { valu
       const m = text.match(NAME_LABEL);
       if (m && m.index !== undefined) candidates.push(text.slice(m.index + m[0].length));
       for (const c of candidates) {
+        if (c && NOT_A_NAME.test(c)) continue;
         const name = c ? cleanName(c) : null;
         if (!name) continue;
         const agrees = signName && signName.value === name;
         return {
           value: name,
           confidence: rolesSure || agrees ? "sure" : "check",
-          note: rolesSure || agrees ? undefined : "Không chắc bên nào là KOC – soát lại tên",
+          note: rolesSure || agrees ? undefined : UNSURE_ROLES,
           source: sourceOf(line),
         };
       }
@@ -97,7 +111,7 @@ function findName(koc: Section | undefined, rolesSure: boolean, signName: { valu
   return { value: null, confidence: "missing", note: "Không tìm thấy tên KOC – gõ tay" };
 }
 
-function findCccd(lines: Line[], sections: Section[], roles: { koc: Party; company: Party }): Field {
+function findCccd(lines: Line[], sections: Section[], roles: Roles): Field {
   const found: (Candidate & { party?: Party; labelled: boolean })[] = [];
   lines.forEach((line, i) => {
     for (const m of line.text.matchAll(ID12)) {
@@ -115,7 +129,11 @@ function findCccd(lines: Line[], sections: Section[], roles: { koc: Party; compa
   });
   const strip = ({ value, label, source }: Candidate) => ({ value, label, source });
   const koc = found.filter((f) => f.party === roles.koc);
-  if (koc.length === 1) return { value: koc[0]!.value, confidence: "sure", source: koc[0]!.source };
+  if (koc.length === 1) {
+    return roles.sure
+      ? { value: koc[0]!.value, confidence: "sure", source: koc[0]!.source }
+      : { value: koc[0]!.value, confidence: "check", note: UNSURE_ROLES, source: koc[0]!.source };
+  }
   const notCompany = found.filter((f) => f.party !== roles.company && f.labelled);
   if (!koc.length && notCompany.length === 1) {
     return { value: notCompany[0]!.value, confidence: "check", note: "Không nằm trong mục của KOC – soát lại", source: notCompany[0]!.source };
@@ -131,7 +149,7 @@ function findCccd(lines: Line[], sections: Section[], roles: { koc: Party; compa
   return { value: null, confidence: "missing", note: "Không tìm thấy số CCCD 12 số – gõ tay" };
 }
 
-function findEmail(lines: Line[], sections: Section[], roles: { koc: Party; company: Party }): Field {
+function findEmail(lines: Line[], sections: Section[], roles: Roles): Field {
   const found: { value: string; line: Line; party?: Party }[] = [];
   lines.forEach((line, i) => {
     for (const m of line.text.matchAll(EMAIL)) {
@@ -140,7 +158,11 @@ function findEmail(lines: Line[], sections: Section[], roles: { koc: Party; comp
     }
   });
   const koc = found.filter((f) => f.party === roles.koc);
-  if (koc.length === 1) return { value: koc[0]!.value, confidence: "sure", source: sourceOf(koc[0]!.line) };
+  if (koc.length === 1) {
+    return roles.sure
+      ? { value: koc[0]!.value, confidence: "sure", source: sourceOf(koc[0]!.line) }
+      : { value: koc[0]!.value, confidence: "check", note: UNSURE_ROLES, source: sourceOf(koc[0]!.line) };
+  }
   const pool = koc.length ? koc : found.filter((f) => f.party !== roles.company);
   if (pool.length) {
     return {
@@ -169,10 +191,10 @@ export function parseFileName(fileName: string): { brand?: string; month?: strin
 }
 
 function findBrand(lines: Line[], fileName: string): Field {
-  for (const line of lines) {
-    const m = line.text.match(BRAND_LABEL);
-    if (m) {
-      const v = normalizeBrand(m[1]!.split(/\s+/).slice(0, 3).join(" "));
+  for (const re of BRAND_LABELS) {
+    for (const line of lines) {
+      const m = line.text.match(re);
+      const v = m ? normalizeBrand(m[1]!.trim().split(/\s+/).slice(0, 3).join(" ")) : "";
       if (v) return { value: v, confidence: "sure", source: sourceOf(line) };
     }
   }
@@ -205,23 +227,25 @@ interface Anchor {
   seg: Segment;
 }
 
-/** Signature anchors ("ĐẠI DIỆN BÊN A/B") on the LAST page that has any, below the contract body. */
-function findAnchors(text: PdfText): Anchor[] {
+const STRONG_ANCHOR = /^ĐẠI\s*DIỆN\s*BÊN\s*([AB])(?![\p{L}])/u;
+const WEAK_ANCHOR = /^BÊN\s*([AB])\s*(?:\([^)]*\))?$/u;
+
+/**
+ * Signature anchors on the LAST page that has any. "ĐẠI DIỆN BÊN A/B" is always accepted; a bare "BÊN A" only
+ * after the body of the contract has started (so the party headings at the top are never taken as anchors).
+ */
+function findAnchors(text: PdfText, afterBody: (line: Line) => boolean): Anchor[] {
   for (let p = text.pages.length - 1; p >= 0; p--) {
     const anchors: Anchor[] = [];
     for (const line of text.pages[p]!.lines) {
       if (BODY_START.test(line.text)) continue;
       for (const seg of line.segments) {
         const t = seg.text.trim();
-        // Short segment that IS the anchor (not a sentence that merely mentions "bên A").
-        if (t.length > 40) continue;
-        const m = t.match(SIGN_ANCHOR);
-        if (m && /^(?:ĐẠI\s*DIỆN\s*)?BÊN\s*[AB]\b/i.test(t) && t === t.toUpperCase()) {
-          anchors.push({ party: m[1]!.toUpperCase() as Party, line, seg });
-        }
+        if (t.length > 40 || t !== t.toUpperCase()) continue;
+        const m = t.match(STRONG_ANCHOR) ?? (afterBody(line) ? t.match(WEAK_ANCHOR) : null);
+        if (m) anchors.push({ party: m[1] as Party, line, seg });
       }
     }
-    // Keep the last occurrence per party (signature block is at the end of the page).
     const last = new Map<Party, Anchor>();
     for (const a of anchors) last.set(a.party, a);
     if (last.size) return [...last.values()];
@@ -233,28 +257,34 @@ function boxUnder(a: Anchor, text: PdfText): { box: SignatureBox; name: { value:
   const page = text.pages[a.line.page - 1]!;
   const center = a.seg.x + a.seg.w / 2;
   const w = Math.min(page.width * 0.32, 200);
-  const inColumn = (s: Segment) => Math.abs(s.x + s.w / 2 - center) < w / 2 + 20;
-  let top = a.seg.y + a.seg.h + 4;
-  let nameLine: { line: Line; seg: Segment } | null = null;
-  for (const line of page.lines) {
-    if (line.y <= a.seg.y + 1) continue;
-    const seg = line.segments.find(inColumn);
-    if (!seg) continue;
-    if (/^\(.*\)$/.test(seg.text.trim()) && seg.y - top < 30) {
-      top = seg.y + seg.h + 4; // "(Ký và ghi rõ họ tên)"
-      continue;
-    }
-    nameLine = { line, seg };
-    break;
-  }
   const defaultH = page.height * 0.09;
-  const h = nameLine ? Math.max(40, Math.min(defaultH, nameLine.seg.y - top - 4)) : defaultH;
+  const reach = page.height * 0.4; // look this far below the anchor
+  const inColumn = (s: Segment) => Math.abs(s.x + s.w / 2 - center) < w / 2 + 20;
+  const below: { line: Line; seg: Segment }[] = [];
+  for (const line of page.lines) {
+    if (line.y <= a.seg.y + 1 || line.y > a.seg.y + reach) continue;
+    const seg = line.segments.find(inColumn);
+    if (seg) below.push({ line, seg });
+  }
+  below.sort((p, q) => p.seg.y - q.seg.y);
+  // The signing space is the largest vertical gap between consecutive text pieces in this column.
+  let prevBottom = a.seg.y + a.seg.h;
+  let best = { top: prevBottom, gap: -1, next: null as { line: Line; seg: Segment } | null };
+  for (const item of below) {
+    const gap = item.seg.y - prevBottom;
+    if (gap > best.gap) best = { top: prevBottom, gap, next: item };
+    prevBottom = Math.max(prevBottom, item.seg.y + item.seg.h);
+  }
+  const tail = Math.min(page.height, a.seg.y + reach) - prevBottom;
+  if (tail > best.gap && (best.gap < defaultH || !best.next)) best = { top: prevBottom, gap: tail, next: null };
+  const h = best.next ? Math.max(40, Math.min(defaultH, best.gap - 8)) : defaultH;
+  const top = best.next ? best.top + Math.max(4, (best.gap - h) / 2) : best.top + 4;
   const x = Math.max(0, Math.min(page.width - w, center - w / 2));
   const y = Math.max(0, Math.min(page.height - h, top));
-  const name = nameLine ? cleanName(nameLine.seg.text) : null;
+  const name = best.next ? cleanName(best.next.seg.text) : null;
   return {
     box: { page: a.line.page, x, y, w, h, anchor: a.seg.text.trim(), found: true },
-    name: name && nameLine ? { value: name, source: sourceOf(nameLine.line, nameLine.seg) } : null,
+    name: name && best.next ? { value: name, source: sourceOf(best.next.line, best.next.seg) } : null,
   };
 }
 
@@ -278,7 +308,12 @@ export function extractFields(fileName: string, text: PdfText): Pick<ExtractResu
   const roles = partyRoles(sections);
   const kocSection = sections.find((s) => s.party === roles.koc);
 
-  const anchors = findAnchors(text);
+  const firstHead = lines.findIndex((l) => PARTY_HEADING.test(l.text));
+  const bodyIdx = lines.findIndex((l, i) => i > firstHead && BODY_START.test(l.text));
+  const bodyLine = bodyIdx === -1 ? undefined : lines[bodyIdx];
+  const afterBody = (l: Line) =>
+    !!bodyLine && (l.page > bodyLine.page || (l.page === bodyLine.page && l.y > bodyLine.y));
+  const anchors = findAnchors(text, afterBody);
   const kocAnchor = anchors.find((a) => a.party === roles.koc);
   const companyAnchor = anchors.find((a) => a.party === roles.company);
   const kocSig = kocAnchor ? boxUnder(kocAnchor, text) : null;

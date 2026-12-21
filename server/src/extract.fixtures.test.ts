@@ -2,7 +2,18 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { extractContract } from "./extract.js";
-import { parseFileName } from "./fields.js";
+import { extractFields, parseFileName } from "./fields.js";
+import type { PdfText } from "./pdftext.js";
+
+/** Minimal one-page text: each string is a line; TAB splits segments (left column x=60, right x=360). */
+function textOf(rows: string[]): PdfText {
+  const lines = rows.map((text, i) => {
+    const y = 60 + i * 20;
+    const segments = text.split("\t").map((t, k) => ({ text: t, x: k ? 360 : 60, y, w: t.length * 6, h: 12 }));
+    return { page: 1, text, x: 60, y, w: 480, h: 12, segments };
+  });
+  return { pages: [{ width: 595, height: 842, lines }], charCount: 999 };
+}
 
 const FIX = path.resolve(import.meta.dirname, "../../test/fixtures");
 const read = (f: string) => fs.readFileSync(path.join(FIX, f));
@@ -32,6 +43,14 @@ const CASES = [
     sure: ["partnerName", "email", "cccd"],
     koc: { page: 2, side: "left", anchor: "ĐẠI DIỆN BÊN A" },
     company: { page: 2, side: "right", anchor: "ĐẠI DIỆN BÊN B" },
+  },
+  {
+    file: "hop-dong-mau-GIA-6.pdf",
+    name: "hop-dong-mau-GIA-6.pdf",
+    expect: { partnerName: "ĐINH CÔNG BẢO", email: "bao.dinh@gmail.com", cccd: "040203004455", brand: "LIFEBUOY", month: "9" },
+    sure: ["partnerName", "email", "cccd", "brand", "month"],
+    koc: { page: 2, side: "right", anchor: "ĐẠI DIỆN BÊN B" },
+    company: { page: 2, side: "left", anchor: "ĐẠI DIỆN BÊN A" },
   },
 ] as const;
 
@@ -68,6 +87,37 @@ describe("extractor accuracy on fake fixtures", () => {
     expect(r.fields.cccd.candidates?.map((c) => c.value)).toEqual(["001306001234", "001180009876"]);
     expect(r.fields.partnerName.value).toBe("VŨ MINH KHANG");
     expect(r.fields.month).toMatchObject({ value: "10", confidence: "sure" });
+  });
+
+  it("signature box goes into the blank space, below title and wrapped '(Ký, …' lines, above the printed name", async () => {
+    const r = await extractContract("x.pdf", read("hop-dong-mau-GIA-6.pdf"));
+    const box = r.signatures.company; // anchor y≈300, last note line ≈344, printed name ≈470
+    expect(box.y).toBeGreaterThan(345);
+    expect(box.y + box.h).toBeLessThan(460);
+  });
+
+  it("does not take the party heading as a signature anchor on a one-page contract", async () => {
+    const r = extractFields("x.pdf", textOf([
+      "BÊN A: CÔNG TY TNHH PURE MẪU",
+      "BÊN B (KOC):",
+      "Họ và tên: TRẦN VĂN BA",
+      "Điều 1. Nội dung.",
+      "KOC\tĐẠI DIỆN CÔNG TY",
+    ]));
+    expect(r.signatures.koc.found).toBe(false);
+  });
+
+  it("when the KOC party is unclear, CCCD and email are 'check', not 'sure'", () => {
+    const r = extractFields("x.pdf", textOf([
+      "BÊN A: Ông LÊ VĂN TƯ – Mã số thuế cá nhân: 8012345678",
+      "CCCD: 001111222333 – Email: tu@gmail.com",
+      "BÊN B: CÔNG TY TNHH PURE MẪU – MST: 0312345678",
+      "CCCD người đại diện: 001999888777 – Email: hr@pure.vn",
+      "Điều 1. Nội dung.",
+    ]));
+    expect(r.notice).toBeDefined();
+    expect(r.fields.cccd.confidence).not.toBe("sure");
+    expect(r.fields.email.confidence).not.toBe("sure");
   });
 
   it("scanned PDF: no text → all fields missing, boxes not found, notice shown", async () => {

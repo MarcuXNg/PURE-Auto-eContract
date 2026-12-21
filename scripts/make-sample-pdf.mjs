@@ -4,6 +4,8 @@
 //   hop-dong-mau-GIA-2.pdf  – company (Bên A) first, KOC details in a 2-column table, spaced CCCD, 3 pages
 //   hop-dong-mau-GIA-3.pdf  – KOC is Bên A, Title-case name, signatures on page 2 of 3, brand/month only in file name
 //   hop-dong-mau-GIA-4.pdf  – scanned-like: no text layer at all
+//   hop-dong-mau-GIA-6.pdf  – traps: preamble "Các bên…", heading "BÊN B: BÊN CUNG CẤP DỊCH VỤ", address "Đông",
+//                             "ĐIỀU I." roman articles, brand word in prose first, title + wrapped "(Ký, …)" in the signature block
 //   hop-dong-mau-GIA-5.pdf  – like GIA but the KOC section has 2 ID numbers (guardian) → user must pick
 import fs from "node:fs";
 import { PDFDocument, rgb } from "pdf-lib";
@@ -130,4 +132,36 @@ await make("hop-dong-mau-GIA-5.pdf", [
     ["Điều 1. Nội dung dịch vụ theo phụ lục.", 60, 340],
   ],
   [["Điều 2. Điều khoản chung.", 60, 80], ...signBlock("NGUYỄN VĂN MẪU", "VŨ MINH KHANG")],
+]);
+
+await make("hop-dong-mau-GIA-6.pdf", [
+  [
+    ...header,
+    ["HỢP ĐỒNG DỊCH VỤ (MẪU GIẢ)", 200, 115, 14, true],
+    ["Các bên tham gia hợp đồng gồm:", 60, 145],
+    ["BÊN A: CÔNG TY TNHH PURE MẪU", 60, 170, 12, true],
+    ["Mã số thuế: 0312345678 – Email: hr@pure-mau.vn", 60, 188],
+    ["BÊN B: BÊN CUNG CẤP DỊCH VỤ", 60, 215, 12, true],
+    ["Thông tin liên hệ KOC như sau", 60, 233],
+    ["Địa chỉ: Phường Đông Hưng Thuận, Quận 12", 60, 251],
+    ["Họ và tên: ĐINH CÔNG BẢO", 60, 269],
+    ["CCCD: 040203004455", 60, 287],
+    ["Email: bao.dinh@gmail.com", 60, 305],
+    ["ĐIỀU I. NỘI DUNG", 60, 340, 12, true],
+    ["Bên B quảng bá thương hiệu của Bên A trên TikTok. Liên hệ hỗ trợ: support@pure-mau.vn", 60, 360],
+    ["Nhãn hàng: LIFEBUOY", 60, 380],
+    ["ĐIỀU II. THỜI GIAN: Tháng thực hiện: 9", 60, 400],
+    ["Công ty thanh toán vào tài khoản 012345678901 của Bên B.", 60, 420],
+  ],
+  [
+    ["ĐIỀU III. ĐIỀU KHOẢN CHUNG", 60, 80, 12, true],
+    ["ĐẠI DIỆN BÊN A", 90, 300, 12, true],
+    ["ĐẠI DIỆN BÊN B", 390, 300, 12, true],
+    ["GIÁM ĐỐC", 112, 316, 11, true],
+    ["(Ký, ghi rõ họ tên,", 98, 332, 10],
+    ["đóng dấu)", 118, 344, 10],
+    ["(Ký, ghi rõ họ tên)", 392, 316, 10],
+    ["NGUYỄN VĂN MẪU", 85, 470, 12, true],
+    ["ĐINH CÔNG BẢO", 395, 470, 12, true],
+  ],
 ]);
