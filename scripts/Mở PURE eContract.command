@@ -20,5 +20,5 @@ docker compose up -d >/dev/null 2>&1 || fail "Không khởi động được app
 say "Đang khởi động app…"
 wait_healthy || fail "App chưa phản hồi. Bấm đúp “Tắt PURE eContract” rồi mở lại."
 ok "App đã chạy – phiên bản $(current_version)"
-open "$APP_URL"
+open_url "$APP_URL"
 finish "Đã mở trình duyệt tại $APP_URL. Làm xong nhớ bấm đúp “Tắt PURE eContract”."

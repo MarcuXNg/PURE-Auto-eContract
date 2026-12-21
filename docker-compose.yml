@@ -1,13 +1,13 @@
-# Used on the staff Macs. The image is pre-built by GitHub Actions (see .github/workflows/release.yml).
+# Used on staff machines (Mac with Apple chip, Linux Intel/AMD or ARM). The image is pre-built by
+# GitHub Actions for linux/amd64 and linux/arm64; Docker picks the right one (see release.yml).
 services:
   app:
     image: ghcr.io/marcuxng/pure-auto-econtract:latest
-    platform: linux/arm64
     container_name: pure-auto-econtract
-    # Only this Mac can open the app – not other machines on the network.
+    # Only this computer can open the app – not other machines on the network.
     ports:
       - "127.0.0.1:3000:3000"
-    # History, settings and logs live on the Mac, so updating the app keeps them.
+    # History, settings and logs live on this computer, so updating the app keeps them.
     volumes:
       - ./data:/app/data
     environment:

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Bấm đúp để tắt hẳn PURE Auto eContract và Docker Desktop (không còn gì chạy ngầm).
+# Bấm đúp để tắt hẳn PURE Auto eContract và Docker (không còn gì chạy ngầm).
 source "$(cd "$(dirname "$0")" && pwd)/lib.sh"
 
 say "=== PURE Auto eContract – Đang tắt ==="
@@ -8,6 +8,5 @@ if docker_ready; then
 else
   ok "App không chạy"
 fi
-osascript -e 'quit app "Docker"' >/dev/null 2>&1
-ok "Đã thoát Docker Desktop"
+stop_docker
 finish "Đã tắt hẳn. Không còn chương trình nào của app chạy trên máy."

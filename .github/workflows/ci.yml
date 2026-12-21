@@ -44,27 +44,39 @@ jobs:
       - run: npm run test:ui
 
   docker:
-    runs-on: ubuntu-24.04-arm
     needs: test
+    strategy:
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            platform: linux/amd64
+            pair: amd64
+          - runner: ubuntu-24.04-arm
+            platform: linux/arm64
+            pair: arm64
+    runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4
       - uses: docker/setup-buildx-action@v3
-      - name: Build arm64 image (no push)
+      - name: Build ${{ matrix.pair }} image (no push)
         uses: docker/build-push-action@v6
         with:
           context: .
-          platforms: linux/arm64
+          platforms: ${{ matrix.platform }}
           load: true
           tags: pure-auto-econtract:ci
           build-args: APP_VERSION=ci
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
-      - name: Container starts and answers /health on 127.0.0.1 only
+          cache-from: type=gha,scope=${{ matrix.pair }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.pair }}
+      - name: Container starts, answers /health on 127.0.0.1 only, reads a PDF
         run: |
           mkdir -p data && chmod 777 data
           sed -i 's#ghcr.io/marcuxng/pure-auto-econtract:latest#pure-auto-econtract:ci#' docker-compose.yml
           docker compose up -d
           for i in $(seq 1 30); do curl -fs http://127.0.0.1:3000/health && break; sleep 2; done
           curl -fs http://127.0.0.1:3000/health
+          # Real extraction inside the container (pdf.js + native deps work on this platform)
+          curl -fs -F "file=@test/fixtures/hop-dong-mau-GIA.pdf;type=application/pdf" http://127.0.0.1:3000/api/extract \
+            | grep -q '"value":"001234567890"'
           docker compose exec -T app sh -c 'ls node_modules | grep -c playwright' && exit 1 || echo "no playwright in image"
           docker compose down

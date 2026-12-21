@@ -1,6 +1,6 @@
 # PURE Auto eContract
 
-App chạy trên MacBook giúp nhân viên PURE **chuẩn bị hợp đồng KOC trước khi tạo trên MobiFone eContract**:
+App chạy trên **MacBook (chip Apple M1/M2…)** hoặc **máy Linux (Intel/AMD hoặc ARM)** giúp nhân viên PURE **chuẩn bị hợp đồng KOC trước khi tạo trên MobiFone eContract**:
 đọc PDF hợp đồng, lấy thông tin đối tác, kiểm tra lỗi, chỉ ra vị trí 2 ô ký, cho xem lại bản cuối
 và **copy từng dòng** (hoặc copy tất cả) để dán sang MobiFone.
 
@@ -19,7 +19,7 @@ và **copy từng dòng** (hoặc copy tất cả) để dán sang MobiFone.
 
 1. [Mô hình hệ thống](#1-mô-hình-hệ-thống)
 2. [Tính năng & giao diện](#2-tính-năng--giao-diện)
-3. [Cài đặt lần đầu trên MacBook M2](#3-cài-đặt-lần-đầu-trên-macbook-m2)
+3. [Cài đặt lần đầu trên MacBook M2](#3-cài-đặt-lần-đầu-trên-macbook-m2) · [3b. Trên Linux](#3b-cài-đặt-trên-linux-intelamd-hoặc-arm)
 4. [Dùng hằng ngày](#4-dùng-hằng-ngày)
 5. [Cập nhật app](#5-cập-nhật-app)
 6. [Dữ liệu cá nhân & bảo mật](#6-dữ-liệu-cá-nhân--bảo-mật)
@@ -334,6 +334,63 @@ Bấm đúp **Mở PURE eContract** trên Desktop. Lần đầu app tự tải v
 **http://localhost:3000**. Từ lần sau chỉ mất vài giây.
 
 ---
+
+## 3b. Cài đặt trên Linux (Intel/AMD hoặc ARM)
+
+App chạy y hệt trên Linux: Docker tự tải đúng bản cho chip của máy (**amd64** cho Intel/AMD, **arm64** cho ARM).
+Đã thử trên Ubuntu 22.04/24.04; các bản Linux khác có Docker cũng dùng được.
+
+**Bước 1 – Cài Git và Docker Engine** (mở *Terminal*: `Ctrl + Alt + T`):
+
+```bash
+sudo apt update && sudo apt install -y git curl
+curl -fsSL https://get.docker.com | sudo sh      # cài Docker Engine + Docker Compose (script chính thức của Docker)
+sudo usermod -aG docker $USER                     # cho tài khoản của bạn dùng Docker không cần sudo
+```
+
+Sau lệnh cuối, **đăng xuất rồi đăng nhập lại** (hoặc khởi động lại máy). Kiểm tra: `docker run --rm hello-world`
+hiện “Hello from Docker!” là được. (Dùng Docker Desktop for Linux thay vì Docker Engine cũng được.)
+
+**Bước 2 – Tải app về** (giống Mac, đặt trong thư mục Tải về):
+
+```bash
+cd ~/Downloads
+git clone https://github.com/MarcuXNg/PURE-Auto-eContract.git
+cd PURE-Auto-eContract
+```
+
+⚠ **Không xóa / đổi tên thư mục này** – lịch sử, cài đặt, log nằm trong `data/` bên trong nó.
+
+**Bước 3 – Tạo lối tắt**:
+
+```bash
+bash scripts/linux/cai-loi-tat.sh
+```
+
+Tạo 3 lối tắt **PURE eContract – Mở / Tắt / Cập nhật** trong menu ứng dụng (phím ⊞ rồi gõ “PURE”) và trên
+Desktop. Trên Desktop Ubuntu, lần đầu bấm chuột phải từng lối tắt → **Allow Launching**.
+
+**Dùng hằng ngày / cập nhật** – giống Mac, hoặc gõ lệnh:
+
+| Việc | Lối tắt | Lệnh |
+|---|---|---|
+| Mở app | PURE eContract – Mở | `bash scripts/linux/mo.sh` |
+| Tắt app | PURE eContract – Tắt | `bash scripts/linux/tat.sh` |
+| Cập nhật | PURE eContract – Cập nhật | `bash scripts/linux/cap-nhat.sh` |
+
+Khác Mac một chút:
+- Docker Engine trên Linux là **dịch vụ hệ thống**: nếu Docker chưa chạy, lối tắt “Mở” sẽ hỏi **mật khẩu máy** để bật.
+- “Tắt” tắt hẳn app; Docker Engine vẫn là dịch vụ của máy (gần như không tốn tài nguyên khi không chạy app).
+  Muốn tắt cả Docker: `sudo systemctl stop docker docker.socket`. (Docker Desktop for Linux thì được tắt luôn như trên Mac.)
+- File PDF cuối cùng lưu vào thư mục **Tải về / Downloads** của trình duyệt (`~/Downloads` hoặc `~/Tải về`).
+
+**Lỗi hay gặp trên Linux**
+
+| Thấy | Làm |
+|---|---|
+| `permission denied … docker.sock` | Chạy `sudo usermod -aG docker $USER`, đăng xuất rồi đăng nhập lại |
+| Bấm lối tắt không có gì | Chuột phải → **Allow Launching**; hoặc chạy lệnh trong bảng trên |
+| `no matching manifest for linux/…` | Máy chưa có bản mới nhất: chạy `bash scripts/linux/cap-nhat.sh` (bản ≥ 0.4.0 có cả amd64 và arm64) |
 
 ## 4. Dùng hằng ngày
 

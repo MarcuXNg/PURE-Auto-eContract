@@ -1,7 +1,8 @@
 name: Release image
 
-# Push a tag like v0.1.0 -> builds the arm64 image and pushes it to GHCR.
-# Staff Macs get it with the "Cập nhật" button (docker compose pull).
+# Push a tag like v0.1.0 -> builds the image for linux/arm64 (Mac Apple chip, ARM Linux) and linux/amd64
+# (Linux / Windows on Intel/AMD), each on a native runner, then publishes ONE multi-platform tag on GHCR.
+# Staff machines get it with the "Cập nhật" button (docker compose pull picks the right platform).
 on:
   push:
     tags: ["v*"]
@@ -26,11 +27,65 @@ jobs:
       - run: npm test
 
   image:
-    runs-on: ubuntu-24.04-arm
     needs: test
     if: startsWith(github.ref, 'refs/tags/v')
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - platform: linux/amd64
+            runner: ubuntu-24.04
+            pair: amd64
+          - platform: linux/arm64
+            runner: ubuntu-24.04-arm
+            pair: arm64
+    runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/marcuxng/pure-auto-econtract
+      - name: Version
+        id: v
+        run: echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+      - id: build
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: ${{ matrix.platform }}
+          build-args: APP_VERSION=${{ steps.v.outputs.version }}
+          labels: ${{ steps.meta.outputs.labels }}
+          outputs: type=image,name=ghcr.io/marcuxng/pure-auto-econtract,push-by-digest=true,name-canonical=true,push=true
+          cache-from: type=gha,scope=${{ matrix.pair }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.pair }}
+      - name: Export digest
+        run: |
+          mkdir -p /tmp/digests
+          digest="${{ steps.build.outputs.digest }}"
+          touch "/tmp/digests/${digest#sha256:}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: digest-${{ matrix.pair }}
+          path: /tmp/digests/*
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    runs-on: ubuntu-latest
+    needs: image
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: /tmp/digests
+          pattern: digest-*
+          merge-multiple: true
       - uses: docker/setup-buildx-action@v3
       - uses: docker/login-action@v3
         with:
@@ -44,16 +99,16 @@ jobs:
           tags: |
             type=semver,pattern={{version}}
             type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') }}
-      - name: Version
-        id: v
-        run: echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
-      - uses: docker/build-push-action@v6
-        with:
-          context: .
-          platforms: linux/arm64
-          push: true
-          build-args: APP_VERSION=${{ steps.v.outputs.version }}
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+      - name: Create the multi-platform tags
+        working-directory: /tmp/digests
+        run: |
+          docker buildx imagetools create \
+            $(jq -cr '.tags | map("-t " + .) | join(" ")' <<< "$DOCKER_METADATA_OUTPUT_JSON") \
+            $(printf 'ghcr.io/marcuxng/pure-auto-econtract@sha256:%s ' *)
+      - name: Both platforms are in the published image
+        run: |
+          tag="ghcr.io/marcuxng/pure-auto-econtract:${GITHUB_REF_NAME#v}"
+          docker buildx imagetools inspect "$tag"
+          for p in linux/amd64 linux/arm64; do
+            docker buildx imagetools inspect "$tag" | grep -q "Platform: *$p" || { echo "missing $p"; exit 1; }
+          done
