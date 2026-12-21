@@ -233,6 +233,26 @@ describe("extractor accuracy on fake fixtures", () => {
     expect(c.doi_tuong_hop_dong!.kenh_dang).toMatchObject({ url: null, ten_kenh: null });
   });
 
+  it("a job title under the anchor is never taken as the company signer", () => {
+    const t = textOf([
+      "BÊN A: CÔNG TY TNHH PURE MẪU",
+      "Người đại diện: Ông TRẦN VĂN MẪU",
+      "BÊN B (KOC):",
+      "Họ và tên: LÊ THỊ BA",
+      "Điều 1. Nội dung.",
+    ]);
+    const page = t.pages[0]!;
+    const seg = (text: string, x: number, y: number) => ({ text, x, y, w: text.length * 6, h: 12 });
+    const row = (y: number, ...segs: ReturnType<typeof seg>[]) =>
+      page.lines.push({ page: 1, text: segs.map((s) => s.text).join("\t"), x: segs[0]!.x, y, w: 480, h: 12, segments: segs });
+    row(300, seg("ĐẠI DIỆN BÊN A", 90, 300), seg("ĐẠI DIỆN BÊN B", 390, 300));
+    row(420, seg("GIÁM ĐỐC", 105, 420));
+    row(440, seg("TRẦN VĂN MẪU", 95, 440), seg("LÊ THỊ BA", 400, 440));
+    const r = extractFields("x.pdf", t);
+    expect(r.signatures.company.signer).toBe("TRẦN VĂN MẪU");
+    expect(r.people.map((p) => p.name)).not.toContain("GIÁM ĐỐC");
+  });
+
   it("scanned PDF: no text → all fields missing, boxes not found, notice shown", async () => {
     const r = await extractContract("scan.pdf", read("hop-dong-mau-GIA-4.pdf"));
     expect(r.notice).toMatch(/ảnh \(scan\)/);

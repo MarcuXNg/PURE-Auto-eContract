@@ -23,8 +23,9 @@ export function BoxGeometry(props: {
   const commit = (k: Key) => {
     const raw = draft[k];
     if (raw === undefined) return;
-    const n = Number(raw.replace(",", "."));
     setDraft((d) => ({ ...d, [k]: undefined }));
+    if (!raw.trim()) return; // emptied field: keep the old value
+    const n = Number(raw.replace(",", "."));
     if (Number.isFinite(n)) props.onChange({ [k]: n });
   };
   return (

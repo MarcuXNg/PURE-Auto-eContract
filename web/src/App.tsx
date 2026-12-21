@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "./api";
-import type { Form, Session } from "./lib/form";
+import { syncKocSigner, type Form, type Session } from "./lib/form";
 import { loadSession, MAX_BATCH_FILES, type QueueItem } from "./lib/session";
 import { UploadScreen } from "./screens/UploadScreen";
 import { ResultScreen } from "./screens/ResultScreen";
@@ -162,7 +162,7 @@ export function App() {
         <ResultScreen
           key={active.id}
           session={session}
-          onChange={(form: Form) => setSession({ ...session, form })}
+          onChange={(form: Form) => setSession({ ...session, form: syncKocSigner(session.form, form) })}
           onPickCccd={(cccd) => setSession({ ...session, readCccd: cccd, form: { ...session.form, cccd } })}
           onReview={() => patch(active.id, { stage: "review" })}
           onReset={() => remove(active.id)}

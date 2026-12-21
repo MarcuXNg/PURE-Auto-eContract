@@ -22,6 +22,9 @@ const NOT_CCCD_LABEL = /tài\s*khoản|STK|Số\s*TK|điện\s*thoại|SĐT|ĐT\
 const NAME_LABEL =
   /(?:^|\t|[–\-,;]\s*)\s*(?:Họ\s*(?:và\s*)?tên(?:\s*KOC)?|Tên\s*KOC|Tên\s*cá\s*nhân|Người\s*đại\s*diện|Đại\s*diện(?:\s*bởi)?|Ông\s*\/\s*Bà|Ông|Bà)(?![\p{L}])\s*[:：]?\s*/iu;
 /** Words that describe a party, never part of a person's name. */
+/** Job titles printed in signature blocks – never a person's name. */
+const JOB_TITLE =
+  /^(?:TỔNG\s*|PHÓ\s*)?(?:GIÁM\s*ĐỐC|CHỦ\s*TỊCH|TRƯỞNG\s*PHÒNG|KẾ\s*TOÁN(?:\s*TRƯỞNG)?|THỦ\s*TRƯỞNG|ĐẠI\s*DIỆN|NGƯỜI\s*ĐẠI\s*DIỆN)(?:\s+[\p{L}]+)?$/iu;
 const NOT_A_NAME = /^(?:BÊN|Bên)(?![\p{L}])|CUNG\s*CẤP|DỊCH\s*VỤ|CỘNG\s*TÁC\s*VIÊN|\bCTV\b|THUÊ|SỬ\s*DỤNG|KOC|CÔNG\s*TY|TNHH|CỔ\s*PHẦN|THÔNG\s*TIN/iu;
 const NAME_STOP = /\s*(?:[,;(–-]|\t|Chức\s*vụ|Sinh\s*ngày|Ngày\s*sinh|Năm\s*sinh|Giới\s*tính|Quốc\s*tịch|CCCD|CMND|Số\s*CCCD).*$/i;
 const NAME_VALUE = /^[\p{L}]+(?:\s+[\p{L}]+){1,5}$/u;
@@ -85,7 +88,7 @@ function cleanName(raw: string): string | null {
     .replace(/[.:]+$/, "")
     .replace(/\s+/g, " ")
     .trim();
-  return NAME_VALUE.test(v) && !NOT_A_NAME.test(v) ? toUpperVi(v) : null;
+  return NAME_VALUE.test(v) && !NOT_A_NAME.test(v) && !JOB_TITLE.test(v) ? toUpperVi(v) : null;
 }
 
 /** First person's name in a party section (heading "BÊN B: NAME" or a name label). */
@@ -406,7 +409,7 @@ export function extractFields(
   signatures.koc.signer = partnerName.value ?? null;
   signatures.koc.kind = "image"; // KOC signs with eKYC image signature
   signatures.company.kind = "digital"; // company: digital signature with seal
-  signatures.company.signer = companySig?.name?.value ?? companyRep?.name ?? null;
+  signatures.company.signer = companyRep?.name ?? companySig?.name?.value ?? null;
 
   const contract = buildContractData({
     text,

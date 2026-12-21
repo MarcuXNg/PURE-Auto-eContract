@@ -99,11 +99,25 @@ export function setBoxGeometry(
   page: { width: number; height: number },
 ): SignatureBox {
   const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), Math.max(lo, hi));
-  const w = clamp(change.w ?? box.w, MIN_BOX.w, page.width);
-  const h = clamp(change.h ?? box.h, MIN_BOX.h, page.height);
+  // Size change only: the top-left corner stays put, growth stops at the page edge.
+  const resizeOnly = change.x === undefined && change.y === undefined;
+  const w = clamp(change.w ?? box.w, MIN_BOX.w, resizeOnly ? page.width - box.x : page.width);
+  const h = clamp(change.h ?? box.h, MIN_BOX.h, resizeOnly ? page.height - box.y : page.height);
   const x = clamp(change.x ?? box.x, 0, page.width - w);
   const y = clamp(change.y ?? box.y, 0, page.height - h);
   return { ...box, x, y, w, h };
+}
+
+/**
+ * The KOC box's signer follows the partner name while it still matches the old name (or is empty),
+ * so correcting the name never leaves a stale signer behind. A different signer picked by the user is kept.
+ */
+export function syncKocSigner(prev: Form, next: Form): Form {
+  if (prev.partnerName === next.partnerName) return next;
+  const signer = next.signatures.koc.signer?.trim() ?? "";
+  if (signer && toUpperVi(signer) !== toUpperVi(prev.partnerName)) return next;
+  const name = next.partnerName.trim() ? toUpperVi(next.partnerName) : null;
+  return { ...next, signatures: { ...next.signatures, koc: { ...next.signatures.koc, signer: name } } };
 }
 
 /** Which fields differ from what the app read (CCCD: from what was read or picked). */

@@ -274,7 +274,7 @@ export function ResultScreen(props: {
                           setBox(
                             which,
                             target === original.page
-                              ? { ...original } // back to where the app found it
+                              ? { ...original, signer: box.signer, kind: box.kind } // back to where the app found it
                               : moveBoxToPage(box, target, result.pages[target - 1]!),
                           );
                           setPage(target);
