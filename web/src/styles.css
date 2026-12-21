@@ -130,6 +130,8 @@ footer {
 .badge-warning { background: var(--warn-bg); color: var(--warn); }
 .badge-error { background: var(--err-bg); color: var(--err); }
 .badge-edited { background: #f5f3ff; color: var(--edit); }
+.badge-empty { background: #f3f4f6; color: var(--muted); }
+.msg-ok { color: var(--ok); }
 .copy { white-space: nowrap; font-size: 13px; padding: 5px 10px; }
 .copy.copied { background: var(--ok-bg); color: var(--ok); border-color: #bbf7d0; }
 .sig-section { border-top: 1px solid var(--line); padding-top: 10px; margin-top: 4px; display: flex; flex-direction: column; gap: 6px; }

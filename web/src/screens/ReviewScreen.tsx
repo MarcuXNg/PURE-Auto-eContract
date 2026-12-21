@@ -159,6 +159,7 @@ export function ReviewScreen(props: {
               old={normalizeMonth(original.month) ? `T${normalizeMonth(original.month)}` : ""}
             />
           </div>
+          <Row label="Ngày hợp đồng" value={form.contractDate.trim()} target="contractDate" old={original.contractDate} />
           <Row label="Tên đối tác (VIẾT HOA)" value={toUpperVi(form.partnerName)} target="partnerName" old={toUpperVi(original.partnerName)} />
           <Row label="Tên đối tác (Hoa chữ đầu)" value={toTitleVi(form.partnerName)} />
           <Row label="Ngày sinh (KOC)" value={form.birthDate.trim()} display={form.birthDate.trim() || "(không có)"} target="birthDate" old={original.birthDate} />
@@ -171,13 +172,19 @@ export function ReviewScreen(props: {
             old={session.readCccd ? `${maskCccd(session.readCccd)} (${normalizeCccd(session.readCccd).length} số)` : ""}
           />
           <Row
-            label="Mã số thuế (KOC)"
+            label="Mã số thuế cộng tác viên"
             value={form.taxCode.replace(/\s/g, "")}
             display={form.taxCode.replace(/\s/g, "") || "(không có)"}
             target="taxCode"
             old={original.taxCode}
           />
-          <Row label="Ngày hợp đồng" value={form.contractDate.trim()} target="contractDate" old={original.contractDate} />
+          <Row
+            label="Mã số thuế công ty"
+            value={form.companyTaxCode.replace(/\s/g, "")}
+            display={form.companyTaxCode.replace(/\s/g, "") || "(không có)"}
+            target="companyTaxCode"
+            old={original.companyTaxCode}
+          />
           <Row label="Phương thức ký" value="EKYC" />
           <PartiesPanel session={session} />
           <details className="contract-json">

@@ -16,6 +16,8 @@ export interface ContractContext {
   partnerName: string | null;
   contractDate: string | null;
   birthDate: string | null;
+  taxCode: string | null;
+  companyTaxCode: string | null;
   email: string | null;
   cccd: string | null;
   companyName: string | null;
@@ -153,7 +155,7 @@ export function buildContractData(c: ContractContext): ContractData {
       ten_cong_ty: c.companyName,
       ten_goi_tat: goiTat,
       tru_so: labelValue(c.companyLines, /Trụ\s*sở(?:\s*chính)?|Địa\s*chỉ/)?.value ?? null,
-      ma_so_thue: labelValue(c.companyLines, /Mã\s*số\s*thuế|MST/)?.value.match(/[\d-]{8,}/)?.[0] ?? null,
+      ma_so_thue: c.companyTaxCode,
       nguoi_dai_dien: daiDienName,
       danh_xung: danhXung ? cap(danhXung.toLowerCase()) : null,
       chuc_vu: labelValue(c.companyLines, /Chức\s*vụ/)?.value ?? null,
@@ -166,7 +168,7 @@ export function buildContractData(c: ContractContext): ContractData {
         ngay_cap: k(/Ngày\s*cấp|Cấp\s*ngày/)?.match(/\d{1,2}\/\d{1,2}\/\d{4}/)?.[0] ?? null,
         noi_cap: k(/Nơi\s*cấp|Cấp\s*tại/),
       },
-      ma_so_thue: k(/Mã\s*số\s*thuế(?:\s*cá\s*nhân)?|MST/)?.match(/[\d-]{8,}/)?.[0] ?? null,
+      ma_so_thue: c.taxCode,
       tai_khoan_ngan_hang: {
         so_tai_khoan: stk,
         ngan_hang: k(/Ngân\s*hàng|Tại\s*ngân\s*hàng|Mở\s*tại/),

@@ -108,6 +108,7 @@ export const FIELD_KEYS = [
   "email",
   "cccd",
   "taxCode",
+  "companyTaxCode",
   "contractDate",
   "brand",
   "month",
@@ -137,6 +138,10 @@ export const extractResultSchema = z.object({
     month: fieldSchema,
     /** KOC's tax code (Mã số thuế). Optional in a contract: missing is not an error. */
     taxCode: fieldSchema.default({ value: null, confidence: "missing" }),
+    /** Company's tax code (10 digits, or 10-3 for a branch), read from the company's section only. */
+    companyTaxCode: fieldSchema.default({ value: null, confidence: "missing" }),
+    /** Name without accents from the uploaded file name ("PURE - HDDV - HONGANH - AXE T11.pdf"); null = build from the name. */
+    nameAscii: fieldSchema.default({ value: null, confidence: "missing" }),
     /** KOC's date of birth, dd/mm/yyyy. */
     birthDate: fieldSchema.default({ value: null, confidence: "missing" }),
     /** Contract date ("… lập ngày 12 tháng 11 năm 2026 …"), dd/mm/yyyy. */

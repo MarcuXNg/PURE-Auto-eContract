@@ -13,7 +13,6 @@ export function PartiesPanel({ session }: { session: Session }) {
     people.find((p) => p.name === companySigner) ?? people.find((p) => p.role === "company") ?? null;
   const companyOrg = people.find((p) => p.role === "company" && p.organization)?.organization ?? null;
 
-  const companyTax = ((result.contract?.ben_cong_ty as Record<string, unknown> | undefined)?.ma_so_thue as string | null) ?? null;
 
   const rows: { title: string; items: [string, string | null | undefined][] }[] = [
     {
@@ -33,7 +32,7 @@ export function PartiesPanel({ session }: { session: Session }) {
         ["Người đại diện ký", companySigner ? toUpperVi(companySigner) : null],
         ["Chức danh", people.find((p) => p.role === "company" && p.title)?.title],
         ["Email", companyPerson?.email],
-        ["Mã số thuế công ty", companyTax],
+        ["Mã số thuế công ty", form.companyTaxCode.replace(/\s/g, "")],
       ],
     },
   ];

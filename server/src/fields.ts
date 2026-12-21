@@ -1,4 +1,4 @@
-import { normalizeBrand, normalizeMonth, toUpperVi, type Candidate, type Person, type ExtractResult, type Field, type SignatureBox, type Source } from "@pure/shared";
+import { normalizeBrand, normalizeMonth, toUpperVi, type Candidate, type Person, type ExtractResult, type Field, type SignatureBox, type Source, stripDiacritics, toContractNameAscii } from "@pure/shared";
 import type { Line, PdfText, Segment } from "./pdftext.js";
 import { buildContractData } from "./contract.js";
 
@@ -248,8 +248,13 @@ function findBirthDate(koc: Section | undefined, all: Line[], rolesSure: boolean
  */
 function findContractDate(lines: Line[]): Field {
   const SKIP = /Căn\s*cứ|sinh|cấp|Bộ\s*luật|Luật|Nghị\s*định|Thông\s*tư|Quyết\s*định|Giấy\s*(?:chứng|phép)|hiệu\s*lực|thanh\s*toán|hạn/i;
-  const SIGNED = /(?:Hôm\s*nay|lập|thành\s*lập|ký\s*kết|được\s*ký|giao\s*kết)[^.;]*?ngày\s*\d{1,2}\s*tháng/i;
-  const PLACE = /^[\p{L}\s.]{2,40},\s*ngày\s*\d{1,2}\s*tháng/u;
+  // "ngày 12 tháng 11 năm 2026" or "ngày 12/11/2026"
+  const D = String.raw`ngày\s*\d{1,2}\s*(?:tháng\s*\d{1,2}\s*năm|[/.-]\s*\d{1,2}\s*[/.-])\s*\d{4}`;
+  // "Hôm nay, ngày …", "… được lập ngày …", "… ký kết ngày …"
+  const SIGNED = new RegExp(String.raw`(?:Hôm\s*nay|lập|ký\s*kết|được\s*ký|giao\s*kết)[^.;]*?${D}`, "iu");
+  // a line that is only the date, maybe after a place: "Hà Nội, ngày 12 tháng 11 năm 2026", "Ngày 05/11/2026"
+  const PLACE = new RegExp(String.raw`^\s*(?:[\p{L}\s.]{2,40},\s*)?${D}\s*[.,]?\s*$`, "iu");
+  const ANY = new RegExp(D, "iu");
   for (const re of [SIGNED, PLACE]) {
     for (const line of lines) {
       const t = line.text.replace(/\t/g, " ");
@@ -260,26 +265,52 @@ function findContractDate(lines: Line[]): Field {
   }
   for (const line of lines) {
     const t = line.text.replace(/\t/g, " ");
-    if (SKIP.test(t) || !/ngày\s*\d{1,2}\s*tháng\s*\d{1,2}\s*năm/i.test(t)) continue;
-    const v = parseViDate(t);
+    if (SKIP.test(t) || !ANY.test(t)) continue;
+    const v = parseViDate(t.slice(t.search(/ngày\s*\d/i)));
     if (v) return { value: v, confidence: "check", note: "Ngày đầu tiên ghi trong hợp đồng – soát lại", source: sourceOf(line) };
   }
   return { value: null, confidence: "missing", note: "Không tìm thấy ngày hợp đồng – gõ tay (ngày/tháng/năm)" };
 }
 
-/** KOC's tax code: "Mã số thuế (cá nhân): …" / "MST: …" inside the KOC section. */
-function findTaxCode(koc: Section | undefined, rolesSure: boolean): Field {
-  for (const line of koc?.lines ?? []) {
+const TAX_LABEL = /(?:Mã\s*số\s*thuế(?:\s*cá\s*nhân)?|MST(?:\s*cá\s*nhân)?)\s*[:：]?\s*(\d[\d\s.-]{8,16}\d)/iu;
+/** Words that mean the tax code on this line belongs to a company, not a person. */
+const COMPANY_WORDS = /Công\s*ty|doanh\s*nghiệp|TNHH|Cổ\s*phần|chi\s*nhánh|pháp\s*nhân/iu;
+
+/** Tax codes labelled in a section, in order: { value (digits, "-" kept), line, segment }. */
+function taxCodesIn(sec: Section | undefined) {
+  const out: { value: string; line: Line; seg: Segment }[] = [];
+  for (const line of sec?.lines ?? []) {
     for (const seg of line.segments) {
-      const m = seg.text.match(/(?:Mã\s*số\s*thuế(?:\s*cá\s*nhân)?|MST(?:\s*cá\s*nhân)?)\s*[:：]?\s*(\d[\d\s.-]{8,16}\d)/iu);
-      if (!m) continue;
-      const value = m[1]!.replace(/[\s.]/g, "");
-      return rolesSure
-        ? { value, confidence: "sure", source: sourceOf(line, seg) }
-        : { value, confidence: "check", note: UNSURE_ROLES, source: sourceOf(line, seg) };
+      const m = seg.text.match(TAX_LABEL);
+      if (m) out.push({ value: m[1]!.replace(/[\s.]/g, ""), line, seg });
     }
   }
-  return { value: null, confidence: "missing", note: "Không thấy mã số thuế của KOC – hợp đồng không có thì để trống" };
+  return out;
+}
+
+/** Company tax code: 10 digits, or 10-3 for a branch, from the company's own section only. */
+function findCompanyTaxCode(company: Section | undefined, rolesSure: boolean): Field {
+  const hit = taxCodesIn(company).find((t) => /^\d{10}(?:-\d{3})?$/.test(t.value));
+  if (!hit) return { value: null, confidence: "missing", note: "Không thấy mã số thuế của công ty trong mục bên công ty" };
+  return rolesSure
+    ? { value: hit.value, confidence: "sure", source: sourceOf(hit.line, hit.seg) }
+    : { value: hit.value, confidence: "check", note: UNSURE_ROLES, source: sourceOf(hit.line, hit.seg) };
+}
+
+/**
+ * Collaborator's personal tax code, from the KOC section only. Never the company's: a code on a line that names a
+ * company, a branch code (10-3), or the same number as the company's tax code is skipped.
+ */
+function findTaxCode(koc: Section | undefined, rolesSure: boolean, companyTax: string | null): Field {
+  for (const t of taxCodesIn(koc)) {
+    if (COMPANY_WORDS.test(t.seg.text) || COMPANY_WORDS.test(t.line.text)) continue;
+    if (!/^(?:\d{10}|\d{12})$/.test(t.value)) continue;
+    if (companyTax && t.value === companyTax) continue;
+    return rolesSure
+      ? { value: t.value, confidence: "sure", source: sourceOf(t.line, t.seg) }
+      : { value: t.value, confidence: "check", note: UNSURE_ROLES, source: sourceOf(t.line, t.seg) };
+  }
+  return { value: null, confidence: "missing", note: "Không thấy mã số thuế của cộng tác viên – hợp đồng không có thì để trống" };
 }
 
 function findEmail(lines: Line[], sections: Section[], roles: Roles): Field {
@@ -309,18 +340,33 @@ function findEmail(lines: Line[], sections: Section[], roles: Roles): Field {
 }
 
 /** "PURE - HDDV - HONGANH - AXE T11.pdf" → { brand: "AXE", month: "11" } */
-export function parseFileName(fileName: string): { brand?: string; month?: string } {
+export function parseFileName(fileName: string): { brand?: string; month?: string; nameAscii?: string } {
   const base = fileName.replace(/\.pdf$/i, "").replace(/\s*\(\d+\)$/, "");
   const parts = base.split(/\s+-\s+/);
   const last = parts.at(-1) ?? "";
   const m = last.match(/^(.*?)\s*T(\d{1,2})$/i);
-  const out: { brand?: string; month?: string } = {};
+  const out: { brand?: string; month?: string; nameAscii?: string } = {};
   if (m) {
     if (parts.length >= 3 && m[1]) out.brand = normalizeBrand(m[1]);
     const month = normalizeMonth(m[2]!);
     if (month) out.month = month;
+    // "PURE - HDDV - HONGANH - AXE T11": the part before "<brand> T<month>" is the name without accents
+    if (parts.length >= 3) {
+      const name = stripDiacritics(parts.at(-2)!).toUpperCase().replace(/[^A-Z0-9]/g, "");
+      if (name && !/^(?:PURE|HDDV|HD|HOPDONG)$/.test(name)) out.nameAscii = name;
+    }
   }
   return out;
+}
+
+/** Name without accents for the document name: from the uploaded file name ("PURE - HDDV - HONGANH - AXE T11.pdf"). */
+function findNameAscii(fileName: string, partnerName: string | null): Field {
+  const fromFile = parseFileName(fileName).nameAscii;
+  if (!fromFile) return { value: null, confidence: "missing" }; // the app builds it from the partner name
+  const derived = partnerName ? toContractNameAscii(partnerName) : "";
+  return derived === fromFile
+    ? { value: fromFile, confidence: "sure", note: "Lấy từ tên file PDF" }
+    : { value: fromFile, confidence: "check", note: `Lấy từ tên file PDF${derived ? ` (theo tên đối tác sẽ là ${derived})` : ""} – soát lại` };
 }
 
 function findBrand(lines: Line[], fileName: string): Field {
@@ -536,6 +582,8 @@ export function extractFields(
   const headerDate = findContractDate(lines.slice(0, headerEnd));
   const contractDate = headerDate.value ? headerDate : findContractDate(lines);
   const birthDate = findBirthDate(kocSection, lines, roles.sure);
+  const companyTaxCode = findCompanyTaxCode(sections.find((x) => x.party === roles.company), roles.sure);
+  const taxCode = findTaxCode(kocSection, roles.sure, companyTaxCode.value);
 
   // Everyone we can name: party sections first, then names printed under the signature anchors.
   const people: Person[] = [];
@@ -586,6 +634,8 @@ export function extractFields(
     partnerName: partnerName.value,
     contractDate: contractDate.value,
     birthDate: birthDate.value,
+    taxCode: taxCode.value,
+    companyTaxCode: companyTaxCode.value,
     email: findEmail(lines, sections, roles).value,
     cccd: findCccd(lines, sections, roles).value,
     companyName: people.find((p) => p.role === "company")?.organization ?? organization(roles.company),
@@ -606,7 +656,9 @@ export function extractFields(
       month: findMonth(lines, fileName, contractDate),
       birthDate,
       contractDate,
-      taxCode: findTaxCode(kocSection, roles.sure),
+      taxCode,
+      companyTaxCode,
+      nameAscii: findNameAscii(fileName, partnerName.value),
     },
     signatures,
     notice: roles.sure ? undefined : "Không xác định chắc bên nào là KOC (Bên A hay Bên B) – app tạm coi Bên B là KOC. Soát kỹ.",

@@ -24,6 +24,7 @@ export interface Form {
   brand: string;
   month: string;
   taxCode: string;
+  companyTaxCode: string;
   birthDate: string;
   contractDate: string;
   /** null = derived automatically from partnerName. */
@@ -51,9 +52,10 @@ export function initialForm(r: ExtractResult): Form {
     brand: v("brand"),
     month: v("month"),
     taxCode: r.fields.taxCode?.value ?? "",
+    companyTaxCode: r.fields.companyTaxCode?.value ?? "",
     birthDate: r.fields.birthDate?.value ?? "",
     contractDate: r.fields.contractDate?.value ?? "",
-    nameAsciiOverride: null,
+    nameAsciiOverride: r.fields.nameAscii?.value ?? null, // from the file name when it has one
     signatures: {
       koc: { ...r.signatures.koc },
       company: { ...r.signatures.company },
@@ -79,6 +81,7 @@ export function toValues(f: Form): FormValues {
     brand: f.brand,
     month: f.month,
     taxCode: f.taxCode,
+    companyTaxCode: f.companyTaxCode,
     birthDate: f.birthDate,
     contractDate: f.contractDate,
     signatures: f.signatures,
@@ -94,7 +97,8 @@ export const EDIT_LABELS: Record<IssueTarget, string> = {
   nameAscii: "Tên không dấu",
   brand: "Nhãn hàng",
   month: "Tháng",
-  taxCode: "Mã số thuế",
+  taxCode: "Mã số thuế cộng tác viên",
+  companyTaxCode: "Mã số thuế công ty",
   birthDate: "Ngày sinh",
   contractDate: "Ngày hợp đồng",
   signatureKoc: "Ô ký KOC",
@@ -159,6 +163,7 @@ export function editedTargets(s: Session): IssueTarget[] {
   if (o.brand.trim() !== f.brand.trim()) out.push("brand");
   if (o.month.trim() !== f.month.trim()) out.push("month");
   if (o.taxCode.replace(/\s/g, "") !== f.taxCode.replace(/\s/g, "")) out.push("taxCode");
+  if (o.companyTaxCode.replace(/\s/g, "") !== f.companyTaxCode.replace(/\s/g, "")) out.push("companyTaxCode");
   if (o.birthDate.trim() !== f.birthDate.trim()) out.push("birthDate");
   if (o.contractDate.trim() !== f.contractDate.trim()) out.push("contractDate");
   if (!sameBox(o.signatures.koc, f.signatures.koc)) out.push("signatureKoc");
@@ -236,6 +241,8 @@ export function contractJson(s: Session): Record<string, unknown> {
     so: normalizeCccd(f.cccd) || null,
   };
   ctv.ma_so_thue = f.taxCode.replace(/\s/g, "") || null;
+  const cty = (c.ben_cong_ty ??= {});
+  cty.ma_so_thue = f.companyTaxCode.replace(/\s/g, "") || null;
   ctv.ngay_sinh = f.birthDate.trim() || null;
   const hd = (c.hop_dong ??= {});
   hd.ngay_lap = f.contractDate.trim() || null;
@@ -344,6 +351,7 @@ export function copyAllText(s: Session): string {
     ...boxLines("koc", koc),
     `- Người ký 2 (Công ty – Bên ${companyParty}):`,
     `   + Họ tên: ${signer(company)}`,
+    `   + Mã số thuế công ty: ${f.companyTaxCode.replace(/\s/g, "") || "(không có trong hợp đồng)"}`,
     `   + Chức danh: ${companyTitle(s) || "(không ghi)"}`,
     ...boxLines("company", company).filter((l) => !l.includes("Người ký tại ô")),
     `- Thông tin chữ ký ảnh:`,

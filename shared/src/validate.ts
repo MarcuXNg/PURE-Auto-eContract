@@ -11,6 +11,7 @@ export type IssueTarget =
   | "brand"
   | "month"
   | "taxCode"
+  | "companyTaxCode"
   | "birthDate"
   | "contractDate"
   | "signatureKoc"
@@ -31,6 +32,8 @@ export interface FormValues {
   month: string;
   /** KOC tax code; optional. */
   taxCode?: string;
+  /** Company tax code; optional. */
+  companyTaxCode?: string;
   /** dd/mm/yyyy; optional. */
   birthDate?: string;
   /** dd/mm/yyyy. */
@@ -81,6 +84,10 @@ export function validateForm(v: FormValues, pages: PageSize[]): Issue[] {
   if (tax && !/^(?:\d{10}(?:-\d{3})?|\d{12})$/.test(tax)) {
     warn("taxCode", "Mã số thuế thường có 10 số, 10 số-3 số, hoặc 12 số (trùng số CCCD) – soát lại");
   }
+
+  const ctax = (v.companyTaxCode ?? "").replace(/\s/g, "");
+  if (ctax && !/^\d{10}(?:-\d{3})?$/.test(ctax)) warn("companyTaxCode", "Mã số thuế công ty thường có 10 số (hoặc 10 số-3 số với chi nhánh) – soát lại");
+  if (tax && ctax && tax === ctax) warn("taxCode", "Mã số thuế cộng tác viên đang trùng mã số thuế công ty – có thể lấy nhầm");
 
   const birth = (v.birthDate ?? "").trim();
   if (birth && !isValidDmy(birth)) warn("birthDate", "Ngày sinh nên có dạng ngày/tháng/năm, ví dụ 18/01/2000");

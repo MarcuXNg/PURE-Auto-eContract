@@ -164,6 +164,7 @@ describe("extractor accuracy on fake fixtures", () => {
     expect(r.fields.brand.value).toBe("SUNSILK");
     expect(r.fields.month.value).toBe("1");
     expect(r.fields.taxCode).toMatchObject({ value: "001301002233", confidence: "sure" }); // KOC's, not the company's
+    expect(r.fields.companyTaxCode).toMatchObject({ value: "0100000001", confidence: "sure" });
     expect(r.contract).toEqual({
       hop_dong: {
         loai: "Hợp đồng cộng tác viên",
@@ -481,6 +482,56 @@ describe("extractor accuracy on fake fixtures", () => {
     expect(r.signatures.koc.x + r.signatures.koc.w).toBeLessThan(595 / 2 + 1);
   });
 
+  it("contract date written with numbers, on the first page", () => {
+    const cases: [string, string][] = [
+      ["Hôm nay, ngày 12/11/2026, tại văn phòng PURE, chúng tôi gồm:", "12/11/2026"],
+      ["Hà Nội, ngày 3/2/2027", "03/02/2027"],
+      ["Ngày 05 tháng 11 năm 2026", "05/11/2026"],
+      ["TP. Hồ Chí Minh, ngày 07 tháng 08 năm 2026", "07/08/2026"],
+      ["Hợp đồng được ký kết ngày 01.12.2026 giữa:", "01/12/2026"],
+    ];
+    for (const [line, want] of cases) {
+      const r = extractFields("x.pdf", textOf(["HỢP ĐỒNG DỊCH VỤ", line, "BÊN A: CÔNG TY TNHH PURE MẪU", "BÊN B (KOC): LÊ VĂN NĂM", "Điều 1. Nội dung."]));
+      expect(r.fields.contractDate, line).toMatchObject({ value: want, confidence: "sure" });
+    }
+  });
+
+  it("company and collaborator tax codes come from their own sections and are never mixed up", () => {
+    const r = extractFields("x.pdf", textOf([
+      "BÊN A: CÔNG TY TNHH PURE MẪU",
+      "Mã số thuế: 0312345678",
+      "BÊN B (KOC):",
+      "Họ và tên: LÊ VĂN NĂM",
+      "Mã số thuế cá nhân: 8012345678",
+      "Điều 1. Nội dung.",
+    ]));
+    expect(r.fields.companyTaxCode).toMatchObject({ value: "0312345678", confidence: "sure" });
+    expect(r.fields.taxCode).toMatchObject({ value: "8012345678", confidence: "sure" });
+    expect((r.contract.ben_cong_ty as Record<string, unknown>).ma_so_thue).toBe("0312345678");
+    expect((r.contract.ben_cong_tac_vien as Record<string, unknown>).ma_so_thue).toBe("8012345678");
+  });
+
+  it("collaborator tax code: skips a company's code that sits in the collaborator section", () => {
+    const r = extractFields("x.pdf", textOf([
+      "BÊN A: CÔNG TY TNHH PURE MẪU",
+      "MST: 0312345678",
+      "BÊN B (KOC): LÊ VĂN NĂM",
+      "Đơn vị chủ quản: Công ty TNHH Kênh Mẫu – MST: 0109999999",
+      "Chi nhánh MST: 0312345678-001",
+      "MST: 0312345678",
+      "Điều 1. Nội dung.",
+    ]));
+    expect(r.fields.companyTaxCode.value).toBe("0312345678");
+    expect(r.fields.taxCode).toMatchObject({ value: null, confidence: "missing" });
+  });
+
+  it("name without accents is taken from the uploaded file name", () => {
+    const lines = ["BÊN A: CÔNG TY TNHH PURE MẪU", "BÊN B (KOC):", "Họ và tên: MÁ HỒNG ANH", "Điều 1. Nội dung."];
+    expect(extractFields("PURE - HDDV - HONGANH - AXE T11.pdf", textOf(lines)).fields.nameAscii).toMatchObject({ value: "HONGANH", confidence: "sure" });
+    expect(extractFields("PURE - HDDV - ANHMA - AXE T11.pdf", textOf(lines)).fields.nameAscii).toMatchObject({ value: "ANHMA", confidence: "check" });
+    expect(extractFields("hop-dong.pdf", textOf(lines)).fields.nameAscii.value).toBeNull();
+  });
+
   it("scanned PDF: no text → all fields missing, boxes not found, notice shown", async () => {
     const r = await extractContract("scan.pdf", read("hop-dong-mau-GIA-4.pdf"));
     expect(r.notice).toMatch(/ảnh \(scan\)/);
@@ -495,8 +546,10 @@ describe("extractor accuracy on fake fixtures", () => {
   });
 
   it("parses brand and month from the document-style file name", () => {
-    expect(parseFileName("PURE - HDDV - HONGANH - AXE T11.pdf")).toEqual({ brand: "AXE", month: "11" });
-    expect(parseFileName("PURE - HDDV - HONGANH - DOVE MEN T3 (1).pdf")).toEqual({ brand: "DOVE MEN", month: "3" });
+    expect(parseFileName("PURE - HDDV - HONGANH - AXE T11.pdf")).toEqual({ brand: "AXE", month: "11", nameAscii: "HONGANH" });
+    expect(parseFileName("PURE - HDDV - HONGANH - DOVE MEN T3 (1).pdf")).toEqual({ brand: "DOVE MEN", month: "3", nameAscii: "HONGANH" });
+    expect(parseFileName("PURE - HDDV - Hồng Anh - AXE T11.pdf").nameAscii).toBe("HONGANH");
+    expect(parseFileName("PURE - AXE T11.pdf").nameAscii).toBeUndefined();
     expect(parseFileName("hop dong.pdf")).toEqual({});
   });
 });

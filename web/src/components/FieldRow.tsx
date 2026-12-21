@@ -46,5 +46,6 @@ export function statusOf(opts: {
   if (opts.issues.some((i) => i.level === "error")) return "error";
   if (opts.edited) return "edited";
   if (opts.issues.some((i) => i.level === "warning") || opts.confidence === "check") return "warning";
+  if (opts.confidence === "missing") return "empty"; // nothing found and nothing typed
   return "sure";
 }

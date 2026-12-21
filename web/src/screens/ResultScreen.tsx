@@ -178,7 +178,30 @@ export function ResultScreen(props: {
                 └ {i.message}
               </div>
             ))}
+            {note("nameAscii", "nameAscii") && (
+              <div className={`msg msg-${result.fields.nameAscii?.confidence === "sure" ? "ok" : "warning"}`}>
+                └ Tên không dấu: {note("nameAscii", "nameAscii")}
+              </div>
+            )}
             {note("month", "month") && <div className="msg msg-warning">└ Tháng: {note("month", "month")}</div>}
+          </FieldRow>
+
+          <FieldRow
+            label="Ngày hợp đồng"
+            status={st("contractDate", "contractDate")}
+            copyValue={form.contractDate.trim() || undefined}
+            issues={of("contractDate")}
+            note={note("contractDate", "contractDate")}
+            source={result.fields.contractDate?.source}
+            onShowSource={showSource}
+          >
+            <input
+              className="mono"
+              inputMode="numeric"
+              placeholder="ngày/tháng/năm, ví dụ 12/11/2026"
+              value={form.contractDate}
+              onChange={(e) => set({ contractDate: e.target.value })}
+            />
           </FieldRow>
 
           <FieldRow
@@ -295,7 +318,7 @@ export function ResultScreen(props: {
           </FieldRow>
 
           <FieldRow
-            label="Mã số thuế (KOC)"
+            label="Mã số thuế cộng tác viên"
             status={st("taxCode", "taxCode")}
             copyValue={form.taxCode.replace(/\s/g, "") || undefined}
             issues={of("taxCode")}
@@ -313,20 +336,20 @@ export function ResultScreen(props: {
           </FieldRow>
 
           <FieldRow
-            label="Ngày hợp đồng"
-            status={st("contractDate", "contractDate")}
-            copyValue={form.contractDate.trim() || undefined}
-            issues={of("contractDate")}
-            note={note("contractDate", "contractDate")}
-            source={result.fields.contractDate?.source}
+            label="Mã số thuế công ty"
+            status={st("companyTaxCode", "companyTaxCode")}
+            copyValue={form.companyTaxCode.replace(/\s/g, "") || undefined}
+            issues={of("companyTaxCode")}
+            note={note("companyTaxCode", "companyTaxCode")}
+            source={result.fields.companyTaxCode?.source}
             onShowSource={showSource}
           >
             <input
               className="mono"
               inputMode="numeric"
-              placeholder="ngày/tháng/năm, ví dụ 12/11/2026"
-              value={form.contractDate}
-              onChange={(e) => set({ contractDate: e.target.value })}
+              placeholder="10 số, hoặc 10 số-3 số (chi nhánh)"
+              value={form.companyTaxCode}
+              onChange={(e) => set({ companyTaxCode: e.target.value })}
             />
           </FieldRow>
 

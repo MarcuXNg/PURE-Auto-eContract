@@ -165,3 +165,22 @@ describe("boxParts", () => {
     expect(boxParts({ ...b, kind: "digital" }).map((p) => p.label)).toEqual(["Con dấu/Chữ ký", "Thông tin chữ ký số"]);
   });
 });
+
+describe("company tax code validation", () => {
+  it("warns on a bad company code and when both codes are the same", async () => {
+    const { validateForm } = await import("./validate.js");
+    const base = {
+      partnerName: "A B", email: "a@b.vn", cccd: "001234567890", nameAscii: "B", brand: "AXE", month: "11",
+      signatures: {
+        koc: { page: 1, x: 10, y: 10, w: 100, h: 50, anchor: null, found: true },
+        company: { page: 1, x: 300, y: 10, w: 100, h: 50, anchor: null, found: true },
+      },
+    };
+    const pages = [{ width: 595, height: 842 }];
+    const t = (x: object) => validateForm({ ...base, ...x }, pages).map((i) => i.target);
+    expect(t({ companyTaxCode: "0312345678", taxCode: "8012345678" })).toEqual([]);
+    expect(t({ companyTaxCode: "0312345678-001" })).toEqual([]);
+    expect(t({ companyTaxCode: "123" })).toEqual(["companyTaxCode"]);
+    expect(t({ companyTaxCode: "0312345678", taxCode: "0312345678" })).toEqual(["taxCode"]);
+  });
+});
