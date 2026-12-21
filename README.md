@@ -256,6 +256,40 @@ có nằm gần cụm "ĐẠI DIỆN BÊN A/B" không.
 
 ---
 
+## Màn hình 5 – Cài đặt
+
+```
+┌──────────────────────────────────────────────────────────────────────┐
+│  PURE Auto eContract                [ Xử lý ] [ Lịch sử ] [ ⚙ Cài đặt ]│
+├──────────────────────────────────────────────────────────────────────┤
+│  CẬP NHẬT                                                            │
+│  Phiên bản hiện tại: v1.0.0                                          │
+│  [  ] Tự cập nhật khi mở app (tối đa 1 lần / 24 giờ)                 │
+│                                                                      │
+│  NHẬT KÝ (LOG)                                                       │
+│  12 file · 3,4 MB · cũ nhất 21/11/2026                               │
+│  Tự xóa log cũ hơn 30 ngày.                                          │
+│  [ ⬇ Xuất log gửi hỗ trợ ]   [ 🗑 Xóa toàn bộ log ]                  │
+└──────────────────────────────────────────────────────────────────────┘
+```
+
+Bấm **🗑 Xóa toàn bộ log** → hỏi lại:
+
+```
+        ┌──────────────────────────────────────────────┐
+        │  Xóa toàn bộ 12 file log (3,4 MB)?           │
+        │  Không khôi phục được. Lịch sử hợp đồng      │
+        │  KHÔNG bị xóa.                               │
+        │                                              │
+        │              [ Hủy ]   [ Xóa ]               │
+        └──────────────────────────────────────────────┘
+```
+
+- Log nằm ở `data/logs/app-YYYY-MM-DD.log`, mỗi dòng là 1 sự kiện dạng JSON, **không chứa CCCD, email, tên**.
+- Xóa log không ảnh hưởng Lịch sử.
+
+---
+
 ## Cài đặt & chạy
 
 > Chưa viết – chờ chốt phương án chạy (Node.js trực tiếp hay Docker).

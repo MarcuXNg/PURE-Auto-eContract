@@ -113,6 +113,11 @@ Làm đúng phác thảo trong README. API trả dữ liệu giả cố định 
   - Lỗi đỏ khóa nút "Xem lại bản cuối".
 - [ ] Màn 3 Xem lại: chỉ đọc, ✏️ cũ → mới, "Quay lại sửa" giữ nguyên chỉnh sửa, tick "Tôi đã soát" mở nút "Đã tạo xong".
 - [ ] Màn Lịch sử, màn Cài đặt (bật/tắt tự cập nhật, phiên bản).
+- [ ] Log: pino → `data/logs/app-YYYY-MM-DD.log` (JSON lines), dọn file > 30 ngày lúc server khởi động.
+  - `GET /api/logs/stats` → số file, dung lượng, ngày cũ nhất.
+  - `GET /api/logs/export` → zip 7 ngày gần nhất (tải về).
+  - `DELETE /api/logs` → xóa toàn bộ, hộp xác nhận trên giao diện; không đụng `history.db`.
+  - Test: xóa log xong `history.db` còn nguyên; log đang ghi dở vẫn ghi tiếp được sau khi xóa.
 - [ ] Dòng nhắc cố định: "Làm xong nhớ bấm đúp 'Tắt PURE eContract' trên Desktop".
 - [ ] Test giao diện (Playwright): đi hết luồng hợp lệ; luồng lỗi bị chặn; copy đúng giá trị; CCCD copy đủ số 0 đầu.
 

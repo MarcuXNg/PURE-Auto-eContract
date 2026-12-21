@@ -102,7 +102,7 @@ Vì vậy cài đặt, mở app và cập nhật phải làm được bằng cá
    chỉnh sửa, "⬇ Tải trang ký" (PNG hoặc PDF có khoanh ô, xuất bằng pdf-lib), ô tick "Tôi đã soát" mới bật nút "✅ Đã tạo xong".
 4. Lịch sử: thời gian, tên file, đối tác, 4 số cuối CCCD. *(Quyết định của Claude)* Chỉ ghi khi user bấm
    "✅ Đã tạo xong". File bỏ dở hoặc còn lỗi không ghi gì, nên không cần cột trạng thái hay bộ lọc.
-5. Cài đặt: bật/tắt tự cập nhật, xem phiên bản.
+5. Cài đặt: bật/tắt tự cập nhật, xem phiên bản, xuất log, xóa log.
 
 ### 5.5 Công nghệ đọc PDF (user chọn)
 
@@ -157,6 +157,10 @@ Vì vậy cài đặt, mở app và cập nhật phải làm được bằng cá
 ### 5.7 Bảo mật
 - PDF upload chỉ nằm trong thư mục tạm của container, xóa ngay khi xử lý xong hoặc khi user đổi file.
 - Log không chứa CCCD, email hay tên đầy đủ (chỉ ID phiên, tên file, mã lỗi).
+- Log: `data/logs/app-YYYY-MM-DD.log`, mỗi dòng 1 JSON (pino), 1 file/ngày, tự xóa file > 30 ngày
+  (*đề xuất, chờ user chốt số ngày*).
+- Màn Cài đặt: hiện số file, dung lượng, ngày cũ nhất · **"Xuất log gửi hỗ trợ"** (zip 7 ngày gần nhất ra Desktop
+  – qua tải file trình duyệt) · **"Xóa toàn bộ log"** có hộp xác nhận (user yêu cầu). Xóa log không đụng Lịch sử.
 - SQLite chỉ lưu: thời gian, tên file, tên đối tác, 4 số cuối CCCD, trạng thái, danh sách trường đã sửa (chỉ tên trường).
 
 ### 5.8 Tài liệu cho user (README)
