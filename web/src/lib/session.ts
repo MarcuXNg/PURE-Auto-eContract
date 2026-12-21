@@ -67,9 +67,9 @@ export function itemStatus(item: QueueItem): ItemStatus {
 }
 
 export const STATUS_LABEL: Record<ItemStatus, string> = {
-  loading: "⏳ Đang đọc",
-  failed: "⛔ Không đọc được",
-  "needs-fix": "⚠ Cần sửa",
-  ready: "✅ Sẵn sàng",
-  done: "✔ Đã xong",
+  loading: "Đang đọc",
+  failed: "Không đọc được",
+  "needs-fix": "Cần sửa",
+  ready: "Sẵn sàng",
+  done: "Đã xong",
 };

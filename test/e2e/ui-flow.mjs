@@ -34,11 +34,11 @@ step("result screen loads");
 
 // Real extraction from the fake contract: no fake-data banner, CCCD found in the KOC section.
 assert.equal(await page.getByText("BẢN THỬ GIAO DIỆN").count(), 0);
-assert.equal(await page.getByRole("button", { name: "Xem lại bản cuối ►" }).isDisabled(), false);
+assert.equal(await page.getByRole("button", { name: "Xem lại bản cuối" }).isDisabled(), false);
 step("real extraction, CCCD found");
 
 // Copy the contract name and the CCCD (must keep the leading zero, full 12 digits)
-await page.locator(".field").filter({ hasText: "Tên hợp đồng" }).getByRole("button", { name: /Copy/ }).first().click();
+await page.locator(".field").filter({ hasText: "Tên hợp đồng" }).locator(".field-body > .copy").first().click();
 assert.equal(await clipboard(), "PURE - HDDV - HONGANH - AXE T11");
 await page.locator(".field").filter({ hasText: "CCCD" }).getByRole("button", { name: /Copy/ }).click();
 assert.equal(await clipboard(), "001234567890");
@@ -60,11 +60,11 @@ step("source highlight");
 
 // Errors block: bad email + short CCCD
 await page.locator('input[type="email"]').fill("levanc@gmail");
-await page.getByRole("button", { name: "👁 Hiện / sửa" }).click();
+await page.getByRole("button", { name: "Hiện / sửa" }).click();
 await page.locator(".cccd input").fill("01234567");
 await page.getByText("Email sai định dạng").waitFor();
 await page.getByText("CCCD phải đủ 12 số (đang có 8)").waitFor();
-assert.equal(await page.getByRole("button", { name: "Xem lại bản cuối ►" }).isDisabled(), true);
+assert.equal(await page.getByRole("button", { name: "Xem lại bản cuối" }).isDisabled(), true);
 await page.waitForTimeout(300);
 await shot("2c-result-errors");
 step("errors block the review step");
@@ -151,11 +151,11 @@ step("signer follows the name printed under the box");
 assert.equal(await page.getByLabel("Người ký ô KOC", { exact: true }).inputValue(), "MÁ HỒNG ANH");
 assert.equal(await page.getByLabel("Người ký ô Công ty", { exact: true }).inputValue(), "NGUYỄN VĂN MẪU");
 const kindRadio = (which, name) => page.getByRole("radiogroup", { name: `Loại chữ ký ô ${which}` }).getByRole("radio", { name });
-for (const w of ["KOC", "Công ty"]) assert.equal(await kindRadio(w, "🔏 Chữ ký số (con dấu + chữ ký)").getAttribute("aria-checked"), "true");
-await kindRadio("KOC", "🖼 Chữ ký ảnh").click();
-assert.equal(await kindRadio("KOC", "🖼 Chữ ký ảnh").getAttribute("aria-checked"), "true");
+for (const w of ["KOC", "Công ty"]) assert.equal(await kindRadio(w, "Chữ ký số (con dấu + chữ ký)").getAttribute("aria-checked"), "true");
+await kindRadio("KOC", "Chữ ký ảnh").click();
+assert.equal(await kindRadio("KOC", "Chữ ký ảnh").getAttribute("aria-checked"), "true");
 await page.locator(".sigbox").first().getByText("Chữ ký ảnh", { exact: true }).waitFor();
-await kindRadio("KOC", "🔏 Chữ ký số (con dấu + chữ ký)").click();
+await kindRadio("KOC", "Chữ ký số (con dấu + chữ ký)").click();
 await page.getByLabel("Người ký ô Công ty", { exact: true }).selectOption("__other__");
 await page.getByLabel("Tên người ký ô Công ty").fill("Trần Văn Kế Toán");
 await page.getByLabel("Người ký ô Công ty", { exact: true }).selectOption("NGUYỄN VĂN MẪU");
@@ -176,25 +176,25 @@ await page.waitForTimeout(500);
 await shot("2e-signature-edit", true);
 step("step pipeline shows the current step");
 
-await page.getByRole("button", { name: "Xem lại bản cuối ►" }).click();
+await page.getByRole("button", { name: "Xem lại bản cuối" }).click();
 await page.getByText("Thông tin cuối cùng").waitFor();
 await page.waitForTimeout(800);
 await shot("3-review", true);
-assert.equal(await page.getByRole("button", { name: "✅ Đã tạo xong" }).isDisabled(), true);
+assert.equal(await page.getByRole("button", { name: "Đã tạo xong" }).isDisabled(), true);
 await page.getByText("Tôi đã soát thông tin và vị trí ký").click();
 await page.getByText("cũ: example@gmail.com").waitFor();
 await page.getByText("cũ: 0012••••7890 (12 số)").waitFor();
 step("review shows old -> new and requires the tick");
 
 // Back keeps edits
-await page.getByRole("button", { name: "◄ Quay lại sửa" }).click();
+await page.getByRole("button", { name: "Quay lại sửa" }).click();
 assert.equal(await page.locator('input[type="email"]').inputValue(), "levanc@gmail.com");
-await page.getByRole("button", { name: "Xem lại bản cuối ►" }).click();
+await page.getByRole("button", { name: "Xem lại bản cuối" }).click();
 await page.getByText("Tôi đã soát thông tin và vị trí ký").click();
 step("back to edit keeps changes");
 
 // Final PDF: all pages, named after the document, boxes drawn on the right page
-const [dl] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "⬇ Tạo PDF cuối cùng" }).click()]);
+const [dl] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Tạo PDF cuối cùng" }).click()]);
 assert.equal(dl.suggestedFilename(), "PURE - HDDV - HONGANH - DOVE T11.pdf");
 const finalPath = await dl.path();
 const { PDFDocument } = await import("pdf-lib");
@@ -236,7 +236,7 @@ assert.match(all, /^- Ngày hợp đồng: 05\/11\/2026$/m); // "Ngày 05 tháng
 assert.match(all, /^ {3}\+ Ngày sinh: \(không có trong hợp đồng\)$/m);
 
 // Delete the company box, check it is gone everywhere, then put it back
-await page.getByRole("button", { name: "◄ Quay lại sửa" }).click();
+await page.getByRole("button", { name: "Quay lại sửa" }).click();
 const sigRows = page.locator(".sig-row");
 await page.getByRole("button", { name: "Xóa ô ký Công ty" }).click();
 await sigRows.first().getByRole("button", { name: "Xem", exact: true }).click();
@@ -254,13 +254,13 @@ await page.getByRole("button", { name: "Thêm lại ô ký Công ty" }).click();
 await sigRows.first().getByRole("button", { name: "Xem", exact: true }).click();
 await page.waitForTimeout(300);
 assert.equal(await page.locator(".page .sigbox").count(), 2);
-await page.getByRole("button", { name: "Xem lại bản cuối ►" }).click();
+await page.getByRole("button", { name: "Xem lại bản cuối" }).click();
 await page.getByText("Tôi đã soát thông tin và vị trí ký").click();
 step("a signature box can be deleted and added back; at least one box is required");
 
 // Screenshot of the two signature boxes goes to the clipboard as an image
-await page.getByRole("button", { name: "📷 Copy ảnh vùng 2 ô ký" }).click();
-await page.getByRole("button", { name: "Đã copy ảnh ✓" }).waitFor();
+await page.getByRole("button", { name: "Copy ảnh vùng 2 ô ký" }).click();
+await page.getByRole("button", { name: "Đã copy ảnh" }).waitFor();
 const types = await page.evaluate(async () => (await navigator.clipboard.read())[0].types);
 assert.ok(types.includes("image/png"));
 if (SHOTS) {
@@ -275,27 +275,27 @@ if (SHOTS) {
 }
 step("signature area image copied to clipboard");
 
-await page.getByRole("button", { name: "✅ Đã tạo xong" }).click();
+await page.getByRole("button", { name: "Đã tạo xong" }).click();
 await page.getByText("Đã lưu vào lịch sử").waitFor();
 step("done saves history");
 
 await page.getByRole("button", { name: "Lịch sử" }).click();
 await page.getByText("PURE - HDDV - HONGANH - DOVE T11").first().waitFor();
-await page.getByPlaceholder("🔍 Tìm theo tên đối tác…").fill("hong anh");
+await page.getByPlaceholder("Tìm theo tên đối tác…").fill("hong anh");
 await page.waitForTimeout(400);
 assert.ok((await page.locator("tbody tr").count()) >= 1);
 assert.equal(await page.locator("tbody").getByText(/\d{12}/).count(), 0);
 await shot("4-history");
 step("history search, no full CCCD shown");
 
-await page.getByRole("button", { name: "⚙ Cài đặt" }).click();
+await page.getByRole("button", { name: "Cài đặt" }).click();
 await page.getByText("Nhật ký (log)").waitFor();
 await page.waitForTimeout(300);
-await page.getByRole("button", { name: "🔄 Kiểm tra bản mới" }).click();
+await page.getByRole("button", { name: "Kiểm tra bản mới" }).click();
 await page.locator(".settings .alert").first().waitFor();
 await shot("5-settings");
 step("update check button");
-await page.getByRole("button", { name: "🗑 Xóa toàn bộ log" }).click();
+await page.getByRole("button", { name: "Xóa toàn bộ log" }).click();
 await page.getByText("Lịch sử hợp đồng").waitFor();
 await shot("5b-settings-delete-log");
 await page.getByRole("button", { name: "Xóa", exact: true }).click();
@@ -334,9 +334,9 @@ async function finishActive() {
     }
     await pick.click();
   }
-  await page.getByRole("button", { name: "Xem lại bản cuối ►" }).click();
+  await page.getByRole("button", { name: "Xem lại bản cuối" }).click();
   await page.getByText("Tôi đã soát thông tin và vị trí ký").click();
-  await page.getByRole("button", { name: "✅ Đã tạo xong" }).click();
+  await page.getByRole("button", { name: "Đã tạo xong" }).click();
 }
 await finishActive();
 await page.getByText("Mở hợp đồng tiếp theo: HD-2.pdf").waitFor();

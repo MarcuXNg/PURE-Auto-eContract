@@ -81,7 +81,7 @@ export function ResultScreen(props: {
     <div className="result">
       <div className="file-bar">
         <span>
-          📄 <strong>{session.file.name}</strong> · {result.pageCount} trang
+          <strong>{session.file.name}</strong> · {result.pageCount} trang
         </span>
         <button type="button" onClick={props.onReset}>
           {props.resetLabel ?? "Đổi file khác"}
@@ -89,20 +89,20 @@ export function ResultScreen(props: {
       </div>
       {result.mock && (
         <div className="alert alert-mock">
-          ⚠ <strong>BẢN THỬ GIAO DIỆN</strong> – thông tin bên phải là <strong>DỮ LIỆU GIẢ</strong>, không đọc từ PDF
+          <strong>BẢN THỬ GIAO DIỆN</strong> – thông tin bên phải là <strong>DỮ LIỆU GIẢ</strong>, không đọc từ PDF
           của bạn. Không dùng để tạo hợp đồng thật.
         </div>
       )}
       {errors.length || pickCccd ? (
         <div className="alert alert-error">
-          ⛔ Còn {errors.length + (pickCccd ? 1 : 0)} mục cần kiểm tra trước khi tạo hợp đồng
+          Còn {errors.length + (pickCccd ? 1 : 0)} mục cần kiểm tra trước khi tạo hợp đồng
         </div>
       ) : (
-        <div className="alert alert-ok">✅ Dữ liệu hợp lệ – bấm “Xem lại bản cuối” để soát lần cuối</div>
+        <div className="alert alert-ok">Dữ liệu hợp lệ – bấm “Xem lại bản cuối” để soát lần cuối</div>
       )}
-      {result.notice && <div className="alert alert-warning">⚠ {result.notice}</div>}
+      {result.notice && <div className="alert alert-warning">{result.notice}</div>}
       {result.ocr && (
-        <div className="alert alert-warning">⚠ PDF dạng ảnh scan – app đọc bằng OCR, soát kỹ từng dòng.</div>
+        <div className="alert alert-warning">PDF dạng ảnh scan – app đọc bằng OCR, soát kỹ từng dòng.</div>
       )}
 
       <div className="columns">
@@ -300,7 +300,7 @@ export function ResultScreen(props: {
                     </button>
                   </label>
                 ))}
-                <div className="muted small">→ Chọn số của KOC</div>
+                <div className="muted small">Chọn số của KOC</div>
               </div>
             ) : (
               <div className="cccd">
@@ -315,7 +315,7 @@ export function ResultScreen(props: {
                   <span className="mono">{maskCccd(form.cccd) || "—"}</span>
                 )}
                 <button type="button" className="link" onClick={() => setRevealCccd((r) => !r)}>
-                  {revealCccd ? "🙈 Ẩn" : "👁 Hiện / sửa"}
+                  {revealCccd ? "Ẩn" : "Hiện / sửa"}
                 </button>
                 {!!result.fields.cccd.candidates?.length && (
                   <button type="button" className="link" onClick={() => setPickCccd(true)}>
@@ -358,7 +358,7 @@ export function ResultScreen(props: {
             />
             {/^https?:\/\//i.test(form.channelLink.trim()) && (
               <a className="link small" href={form.channelLink.trim()} target="_blank" rel="noopener noreferrer">
-                Mở link ↗
+                Mở link
               </a>
             )}
           </FieldRow>
@@ -418,9 +418,10 @@ export function ResultScreen(props: {
               const t = which === "koc" ? "signatureKoc" : "signatureCompany";
               const box = form.signatures[which];
               return (
-                <div key={which} className="sig-row">
-                  <div className="sig-line">
+                <div key={which} className={`sig-row sig-card sig-card-${which}${box.removed ? " removed" : ""}`}>
+                  <div className="sig-line sig-head">
                     <strong className={`sig-name sig-${which}`}>{which === "koc" ? "① KOC" : "② Công ty"}</strong>
+                    <span className="sig-head-spacer" />
                     <label className="page-select">
                       Trang
                       <select
@@ -465,7 +466,7 @@ export function ResultScreen(props: {
                       aria-label={`${box.removed ? "Thêm lại" : "Xóa"} ô ký ${which === "koc" ? "KOC" : "Công ty"}`}
                       onClick={() => setBox(which, { ...box, removed: !box.removed })}
                     >
-                      {box.removed ? "↩ Thêm lại ô ký" : "🗑 Xóa ô ký"}
+                      {box.removed ? "Thêm lại ô ký" : "Xóa ô ký"}
                     </button>
                   </div>
                   {box.removed ? (
@@ -474,69 +475,78 @@ export function ResultScreen(props: {
                     </div>
                   ) : (
                     <>
-                      <div
-                        className="kind-toggle"
-                        role="radiogroup"
-                        aria-label={`Loại chữ ký ô ${which === "koc" ? "KOC" : "Công ty"}`}
-                      >
-                        {(["image", "digital"] as const).map((k) => (
-                          <button
-                            key={k}
-                            type="button"
-                            role="radio"
-                            aria-checked={box.kind === k}
-                            className={box.kind === k ? "on" : ""}
-                            onClick={() => setBox(which, { ...box, kind: k })}
-                          >
-                            {k === "image" ? "🖼 Chữ ký ảnh" : "🔏 Chữ ký số (con dấu + chữ ký)"}
-                          </button>
-                        ))}
-                      </div>
-                      <div className="part-map" aria-label={`Ô ký ${which === "koc" ? "KOC" : "Công ty"} gồm 2 phần`}>
-                        {boxParts(box).map((p, i) => (
-                          <span key={p.label} className={`part-cell part-${i ? "info" : "sign"}`}>
-                            <b>{i ? "ℹ️" : box.kind === "digital" ? "🔏" : "🖼"}</b> {p.label}
-                          </span>
-                        ))}
-                      </div>
-                      <SignerPicker
-                        which={which}
-                        people={result.people ?? []}
-                        value={box.signer ?? ""}
-                        onChange={(signer) => setBox(which, { ...box, signer, signerManual: true })}
-                      />
-                      <div className="muted small">
-                        {box.signerManual ? (
-                          <>
-                            Đã chọn tay.{" "}
+                      <div className="sig-group">
+                        <div className="sig-group-label">Loại chữ ký</div>
+                        <div
+                          className="kind-toggle"
+                          role="radiogroup"
+                          aria-label={`Loại chữ ký ô ${which === "koc" ? "KOC" : "Công ty"}`}
+                        >
+                          {(["image", "digital"] as const).map((k) => (
                             <button
+                              key={k}
                               type="button"
-                              className="link"
-                              onClick={() =>
-                                setBox(which, {
-                                  ...box,
-                                  signerManual: false,
-                                  signer: signerAt(box, result.nameSpots ?? []) ?? box.signer,
-                                })
-                              }
+                              role="radio"
+                              aria-checked={box.kind === k}
+                              className={box.kind === k ? "on" : ""}
+                              onClick={() => setBox(which, { ...box, kind: k })}
                             >
-                              ↺ Lấy theo tên in dưới ô
+                              {k === "image" ? "Chữ ký ảnh" : "Chữ ký số (con dấu + chữ ký)"}
                             </button>
-                          </>
-                        ) : (
-                          "Tự lấy theo tên in ngay dưới ô – kéo ô sang chỗ khác thì người ký đổi theo."
-                        )}
+                          ))}
+                        </div>
+                        <div className="part-map" aria-label={`Ô ký ${which === "koc" ? "KOC" : "Công ty"} gồm 2 phần`}>
+                          {boxParts(box).map((p, i) => (
+                            <span key={p.label} className={`part-cell part-${i ? "info" : "sign"}`}>
+                              {p.label}
+                            </span>
+                          ))}
+                        </div>
                       </div>
-                      <BoxGeometry
-                        which={which}
-                        box={box}
-                        page={result.pages[box.page - 1]!}
-                        onChange={(change) => {
-                          placeBox(which, setBoxGeometry(box, change, result.pages[box.page - 1]!));
-                          setPage(box.page);
-                        }}
-                      />
-                      <div className="muted small">{boxDescription(session, which)}</div>
+                      <div className="sig-group">
+                        <div className="sig-group-label">Người ký</div>
+                        <SignerPicker
+                          which={which}
+                          people={result.people ?? []}
+                          value={box.signer ?? ""}
+                          onChange={(signer) => setBox(which, { ...box, signer, signerManual: true })}
+                        />
+                        <div className="muted small">
+                          {box.signerManual ? (
+                            <>
+                              Đã chọn tay.{" "}
+                              <button
+                                type="button"
+                                className="link"
+                                onClick={() =>
+                                  setBox(which, {
+                                    ...box,
+                                    signerManual: false,
+                                    signer: signerAt(box, result.nameSpots ?? []) ?? box.signer,
+                                  })
+                                }
+                              >
+                                Lấy theo tên in dưới ô
+                              </button>
+                            </>
+                          ) : (
+                            "Tự lấy theo tên in ngay dưới ô – kéo ô sang chỗ khác thì người ký đổi theo."
+                          )}
+                        </div>
+                      </div>
+                      <div className="sig-group">
+                        <div className="sig-group-label">Vị trí &amp; kích thước</div>
+                        <BoxGeometry
+                          which={which}
+                          box={box}
+                          page={result.pages[box.page - 1]!}
+                          onChange={(change) => {
+                            placeBox(which, setBoxGeometry(box, change, result.pages[box.page - 1]!));
+                            setPage(box.page);
+                          }}
+                        />
+                        <div className="muted small">{boxDescription(session, which)}</div>
+                      </div>
                     </>
                   )}
                   {of(t).map((i) => (
@@ -552,7 +562,7 @@ export function ResultScreen(props: {
           <div className="actions">
             <CopyButton value={copyAllText(session)} label="Copy tất cả" disabled={pickCccd || hasErrors(issues)} />
             <button type="button" className="primary" disabled={pickCccd || hasErrors(issues)} onClick={props.onReview}>
-              Xem lại bản cuối ►
+              Xem lại bản cuối
             </button>
           </div>
         </div>

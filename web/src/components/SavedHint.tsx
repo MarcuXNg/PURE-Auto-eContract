@@ -3,7 +3,7 @@ export function SavedHint({ files }: { files: string[] }) {
   return (
     <div className="saved-hint">
       <div className="msg msg-ok">
-        ✓ Đã lưu {files.length > 1 ? `${files.length} file` : "file"} vào thư mục <strong>Tải về (Downloads)</strong>
+        Đã lưu {files.length > 1 ? `${files.length} file` : "file"} vào thư mục <strong>Tải về (Downloads)</strong>
       </div>
       <div className="saved-path">
         {files.map((f, i) => (
@@ -22,7 +22,7 @@ export function SavedHint({ files }: { files: string[] }) {
           <li>File mới nhất nằm trên cùng khi xếp theo “Ngày thêm”. Tên file = tên tài liệu.</li>
           <li>
             Nếu trình duyệt đã đổi chỗ lưu mặc định: Chrome bấm <kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>J</kbd> (Safari{" "}
-            <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>L</kbd>) để xem danh sách file vừa tải, bấm biểu tượng 🔍 / thư mục để mở đúng chỗ.
+            <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>L</kbd>) để xem danh sách file vừa tải, bấm biểu tượng kính lúp / thư mục để mở đúng chỗ.
           </li>
           <li>Có file trùng tên, trình duyệt tự thêm “ (1)”, “ (2)” vào cuối tên.</li>
         </ol>

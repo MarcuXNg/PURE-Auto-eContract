@@ -95,20 +95,20 @@ export function PdfPreview(props: {
     <div className="preview">
       <div className="preview-toolbar">
         <button type="button" disabled={page <= 1} onClick={() => onPage(page - 1)}>
-          ◄
+          ‹ Trước
         </button>
         <span>
           Trang {page} / {pages.length}
         </span>
         <button type="button" disabled={page >= pages.length} onClick={() => onPage(page + 1)}>
-          ►
+          Sau ›
         </button>
         <span className="spacer" />
-        <button type="button" onClick={() => setZoom((z) => Math.max(0.6, z - 0.2))}>
-          🔍−
+        <button type="button" aria-label="Thu nhỏ" title="Thu nhỏ" onClick={() => setZoom((z) => Math.max(0.6, z - 0.2))}>
+          −
         </button>
-        <button type="button" onClick={() => setZoom((z) => Math.min(2.4, z + 0.2))}>
-          🔍+
+        <button type="button" aria-label="Phóng to" title="Phóng to" onClick={() => setZoom((z) => Math.min(2.4, z + 0.2))}>
+          +
         </button>
       </div>
       <div className="preview-scroll">
@@ -134,9 +134,9 @@ export function PdfPreview(props: {
               >
                 <div className="sigtab" style={{ background: COLORS[which] }}>
                   <strong>{which === "koc" ? "① KOC" : "② Công ty"}</strong>
-                  {b.kind && <span>{b.kind === "image" ? "🖼 ảnh" : "🔏 số"}</span>}
+                  {b.kind && <span>{b.kind === "image" ? "ảnh" : "số"}</span>}
                   {b.signer && <span className="signer-name">{b.signer}</span>}
-                  {edited?.[which] ? <span>✏️</span> : null}
+                  {edited?.[which] ? <span>(đã sửa)</span> : null}
                 </div>
                 <div className="sigparts" aria-hidden="true">
                   {boxParts(b).map((p, i) => (

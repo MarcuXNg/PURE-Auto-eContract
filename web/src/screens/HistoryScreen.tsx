@@ -28,8 +28,8 @@ export function HistoryScreen() {
 
   return (
     <div className="history">
-      <input className="search" placeholder="🔍 Tìm theo tên đối tác…" value={q} onChange={(e) => setQ(e.target.value)} />
-      {error && <div className="alert alert-error">⛔ {error}</div>}
+      <input className="search" placeholder="Tìm theo tên đối tác…" value={q} onChange={(e) => setQ(e.target.value)} />
+      {error && <div className="alert alert-error">{error}</div>}
       <table>
         <thead>
           <tr>

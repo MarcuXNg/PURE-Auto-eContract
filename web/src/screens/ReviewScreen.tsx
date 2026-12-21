@@ -51,7 +51,7 @@ export function ReviewScreen(props: {
       <div className={`review-row ${isEdited ? "is-edited" : ""}`}>
         <div className="field-head">
           <span className="field-label">{p.label}</span>
-          {isEdited && <span className="badge badge-edited">✏️ đã sửa</span>}
+          {isEdited && <span className="badge badge-edited">đã sửa</span>}
         </div>
         <div className="field-body">
           <div className="field-value">
@@ -98,12 +98,12 @@ export function ReviewScreen(props: {
           <strong>XEM LẠI BẢN CUỐI</strong> · {session.file.name}
         </span>
         <span>
-          ✅ Không còn lỗi · {edited.length ? `✏️ Bạn đã sửa ${edited.length} mục` : "Không sửa mục nào"}
+          Không còn lỗi · {edited.length ? `Bạn đã sửa ${edited.length} mục` : "Không sửa mục nào"}
         </span>
       </div>
       {result.mock && (
         <div className="alert alert-mock">
-          ⚠ <strong>BẢN THỬ GIAO DIỆN</strong> – dữ liệu giả, không dùng để tạo hợp đồng thật.
+          <strong>BẢN THỬ GIAO DIỆN</strong> – dữ liệu giả, không dùng để tạo hợp đồng thật.
         </div>
       )}
       <div className="columns">
@@ -137,10 +137,10 @@ export function ReviewScreen(props: {
                   })
                 }
               >
-                ⬇ Tạo PDF cuối cùng
+                Tạo PDF cuối cùng
               </button>
               <button type="button" onClick={() => runExport(() => exportPng(session.doc, form.signatures, docName))}>
-                ⬇ Ảnh trang ký (PNG)
+                Ảnh trang ký (PNG)
               </button>
             </div>
             {saved && <SavedHint files={[saved]} />}
@@ -210,13 +210,13 @@ export function ReviewScreen(props: {
           {warnings.length > 0 && (
             <div className="alert alert-warning">
               {warnings.map((w) => (
-                <div key={w.message}>⚠ {w.message}</div>
+                <div key={w.message}>{w.message}</div>
               ))}
             </div>
           )}
           {props.done ? (
             <div className="alert alert-ok">
-              ✔ Hợp đồng này đã xong và đã lưu lịch sử.{" "}
+              Hợp đồng này đã xong và đã lưu lịch sử.{" "}
               {props.onNewBatch && (
                 <button type="button" className="link" onClick={props.onNewBatch}>
                   Làm hợp đồng mới
@@ -229,18 +229,18 @@ export function ReviewScreen(props: {
               Tôi đã soát thông tin và vị trí ký
             </label>
           )}
-          {error && <div className="alert alert-error">⛔ {error}</div>}
+          {error && <div className="alert alert-error">{error}</div>}
           <div className="actions">
             {!props.done && (
               <button type="button" onClick={props.onBack}>
-                ◄ Quay lại sửa
+                Quay lại sửa
               </button>
             )}
             <CopyButton value={copyAllText(session)} label="Copy tất cả" />
             <CopyButton value={JSON.stringify(contractJson(session), null, 2)} label="Copy JSON" />
             {!props.done && (
               <button type="button" className="primary" disabled={!checked || saving} onClick={done}>
-                ✅ Đã tạo xong
+                Đã tạo xong
               </button>
             )}
           </div>

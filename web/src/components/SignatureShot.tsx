@@ -36,12 +36,12 @@ export function SignatureShot(props: {
   return (
     <div className="shot">
       <button type="button" className={state === "copied" ? "copy copied" : ""} onClick={copy} disabled={state === "busy"}>
-        {state === "copied" ? "Đã copy ảnh ✓" : state === "failed" ? "Không copy được – bấm Tải" : "📷 Copy ảnh vùng 2 ô ký"}
+        {state === "copied" ? "Đã copy ảnh" : state === "failed" ? "Không copy được – bấm Tải" : "Copy ảnh vùng 2 ô ký"}
       </button>
       <button type="button" onClick={save}>
-        ⬇ Tải ảnh vùng 2 ô ký
+        Tải ảnh vùng 2 ô ký
       </button>
-      {error && <span className="msg msg-error">Không chụp được trang này. Thử thu nhỏ 🔍 rồi bấm lại.</span>}
+      {error && <span className="msg msg-error">Không chụp được trang này. Thử thu nhỏ trang rồi bấm lại.</span>}
     </div>
   );
 }

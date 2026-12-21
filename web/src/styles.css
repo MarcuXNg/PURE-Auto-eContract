@@ -280,3 +280,23 @@ kbd { border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4p
 .part-map { display: flex; max-width: 420px; border: 2px dashed var(--line); border-radius: 6px; margin: 6px 0; font-size: 12px; }
 .part-cell { flex: 1; padding: 6px 8px; text-align: center; }
 .part-cell + .part-cell { border-left: 2px dashed var(--line); background: #f9fafb; }
+
+/* Signature box editor: one card per box, grouped settings */
+.sig-section { gap: 12px; }
+.sig-card {
+  border: 1px solid var(--line); border-left: 4px solid var(--card-accent, var(--line)); border-radius: 10px;
+  background: #fff; padding: 12px 14px; display: flex; flex-direction: column; gap: 12px;
+}
+.sig-card-koc { --card-accent: #2563eb; }
+.sig-card-company { --card-accent: #ea580c; }
+.sig-card.removed { background: #f9fafb; opacity: 0.85; }
+.sig-head { flex-wrap: wrap; gap: 10px 14px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+.sig-head .sig-name { font-size: 15px; min-width: 0; }
+.sig-head-spacer { flex: 1; }
+.sig-card.removed .sig-head { border-bottom: none; padding-bottom: 0; }
+.sig-group { display: flex; flex-direction: column; gap: 6px; }
+.sig-group-label { font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.sig-group .kind-toggle { margin: 0; align-self: flex-start; }
+.sig-group .part-map { margin: 0; }
+.sig-group .geometry { margin: 0; }
+.sig-group select { max-width: 100%; }

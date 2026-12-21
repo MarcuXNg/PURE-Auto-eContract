@@ -34,7 +34,7 @@ export function UploadScreen({ onFiles }: { onFiles: (files: File[]) => void }) 
           handle(e.dataTransfer.files);
         }}
       >
-        <div className="big-icon">📄</div>
+        
         <p>Kéo thả 1 hoặc nhiều file PDF hợp đồng vào đây</p>
         <p className="muted">hoặc</p>
         <button type="button" className="primary" onClick={() => input.current?.click()}>
@@ -58,7 +58,7 @@ export function UploadScreen({ onFiles }: { onFiles: (files: File[]) => void }) 
               <li key={r.id}>
                 <span>{r.documentName}</span>
                 <span className="muted">{formatTime(r.createdAt)}</span>
-                <span>✅ Đã xong</span>
+                <span>Đã xong</span>
               </li>
             ))}
           </ul>

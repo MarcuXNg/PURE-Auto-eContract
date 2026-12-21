@@ -20,8 +20,11 @@ export function CopyButton({ value, label = "Copy", disabled }: { value: string;
     <button
       type="button"
       title={label ? undefined : "Copy"}
-      className={`copy ${done ? "copied" : ""} ${label ? "" : "icon"}`} onClick={copy} disabled={disabled || !value}>
-      {done ? (label ? "Đã copy ✓" : "✓") : label ? `📋 ${label}` : "📋"}
+      className={`copy ${done ? "copied" : ""} ${label ? "" : "icon"}`}
+      onClick={copy}
+      disabled={disabled || !value}
+    >
+      {done ? "Đã copy" : label || "Copy"}
     </button>
   );
 }

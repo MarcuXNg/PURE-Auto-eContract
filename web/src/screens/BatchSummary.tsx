@@ -83,14 +83,14 @@ export function BatchSummary(props: { items: QueueItem[]; onOpen: (id: string) =
         </p>
         <div className="actions left">
           <button type="button" className="primary" disabled={!done.length || busy} onClick={downloadAll}>
-            {busy ? "Đang tạo…" : `⬇ Tải tất cả PDF cuối cùng (${done.length})`}
+            {busy ? "Đang tạo…" : `Tải tất cả PDF cuối cùng (${done.length})`}
           </button>
           <button type="button" onClick={props.onNewBatch}>
             Làm lô mới
           </button>
         </div>
         {savedFiles.length > 0 && <SavedHint files={savedFiles} />}
-        {message && <div className="msg msg-error">⛔ {message}</div>}
+        {message && <div className="msg msg-error">{message}</div>}
       </div>
     </div>
   );

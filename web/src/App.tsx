@@ -131,7 +131,7 @@ export function App() {
   const tabs: [Tab, string][] = [
     ["process", "Xử lý"],
     ["history", "Lịch sử"],
-    ["settings", "⚙ Cài đặt"],
+    ["settings", "Cài đặt"],
   ];
 
   const renderActive = () => {
@@ -148,7 +148,7 @@ export function App() {
       return (
         <div className="failed-file">
           <div className="alert alert-error">
-            ⛔ {active.file.name}: {active.error ?? "Không đọc được file"}
+            {active.file.name}: {active.error ?? "Không đọc được file"}
           </div>
           <button type="button" onClick={() => remove(active.id)}>
             ✕ Bỏ file này
@@ -197,8 +197,8 @@ export function App() {
       </header>
 
       <main>
-        {toast && <div className="alert alert-ok">✓ {toast}</div>}
-        {notice && tab === "process" && <div className="alert alert-warning">⚠ {notice}</div>}
+        {toast && <div className="alert alert-ok">{toast}</div>}
+        {notice && tab === "process" && <div className="alert alert-warning">{notice}</div>}
         {tab === "process" && (
           <>
             {(items.length > 1 || items.some((i) => i.done || i.error)) && (
@@ -235,7 +235,7 @@ export function App() {
         {tab === "settings" && <SettingsScreen version={version} />}
       </main>
 
-      <footer>💡 Làm xong nhớ bấm đúp “Tắt PURE eContract” trên Desktop để tắt hẳn app.</footer>
+      <footer>Làm xong nhớ bấm đúp “Tắt PURE eContract” trên Desktop để tắt hẳn app.</footer>
     </div>
   );
 }

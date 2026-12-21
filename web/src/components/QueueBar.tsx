@@ -22,7 +22,7 @@ export function QueueBar(props: {
           ＋ Thêm file
         </button>
         <button type="button" onClick={props.onSummary}>
-          📋 Tổng kết lô
+          Tổng kết lô
         </button>
         <input
           ref={input}

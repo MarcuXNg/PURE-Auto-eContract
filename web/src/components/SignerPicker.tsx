@@ -18,7 +18,6 @@ export function SignerPicker(props: {
   return (
     <div className="signer">
       <label>
-        Người ký
         <select
           aria-label={`Người ký ô ${label}`}
           value={typing ? OTHER : props.value}
@@ -37,7 +36,7 @@ export function SignerPicker(props: {
               {p.name} ({p.label})
             </option>
           ))}
-          <option value={OTHER}>✏️ Người khác (gõ tay)…</option>
+          <option value={OTHER}>Người khác (gõ tay)…</option>
         </select>
       </label>
       {typing && (

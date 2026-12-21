@@ -55,8 +55,8 @@ export function SettingsScreen({ version }: { version: string }) {
 
   return (
     <div className="settings">
-      {message && <div className="alert alert-ok">✓ {message}</div>}
-      {error && <div className="alert alert-error">⛔ {error}</div>}
+      {message && <div className="alert alert-ok">{message}</div>}
+      {error && <div className="alert alert-error">{error}</div>}
 
       <section>
         <h3>Cập nhật</h3>
@@ -65,16 +65,16 @@ export function SettingsScreen({ version }: { version: string }) {
         </p>
         <div className="actions left">
           <button type="button" className="primary" onClick={check} disabled={update.state === "checking"}>
-            {update.state === "checking" ? "Đang kiểm tra…" : "🔄 Kiểm tra bản mới"}
+            {update.state === "checking" ? "Đang kiểm tra…" : "Kiểm tra bản mới"}
           </button>
         </div>
-        {update.state === "done" && update.error && <div className="alert alert-warning">⚠ {update.error}</div>}
+        {update.state === "done" && update.error && <div className="alert alert-warning">{update.error}</div>}
         {update.state === "done" && !update.error && !update.available && (
-          <div className="alert alert-ok">✓ Bạn đang dùng bản mới nhất{update.latest ? ` (v${update.latest})` : ""}.</div>
+          <div className="alert alert-ok">Bạn đang dùng bản mới nhất{update.latest ? ` (v${update.latest})` : ""}.</div>
         )}
         {update.state === "done" && update.available && (
           <div className="alert alert-update">
-            <strong>🔔 Có bản mới v{update.latest}</strong> (đang dùng v{version}). Để cập nhật:
+            <strong>Có bản mới v{update.latest}</strong> (đang dùng v{version}). Để cập nhật:
             <ol>
               <li>
                 Bấm đúp <strong>Tắt PURE eContract</strong> trên Desktop.
@@ -117,10 +117,10 @@ export function SettingsScreen({ version }: { version: string }) {
         </p>
         <div className="actions left">
           <a className="button" href="/api/logs/export" download>
-            ⬇ Xuất log gửi hỗ trợ
+            Xuất log gửi hỗ trợ
           </a>
           <button type="button" className="danger" disabled={!stats?.files} onClick={() => setConfirm(true)}>
-            🗑 Xóa toàn bộ log
+            Xóa toàn bộ log
           </button>
         </div>
       </section>
