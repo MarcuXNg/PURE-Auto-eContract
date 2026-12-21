@@ -11,6 +11,8 @@ export type IssueTarget =
   | "brand"
   | "month"
   | "taxCode"
+  | "birthDate"
+  | "contractDate"
   | "signatureKoc"
   | "signatureCompany";
 
@@ -29,6 +31,10 @@ export interface FormValues {
   month: string;
   /** KOC tax code; optional. */
   taxCode?: string;
+  /** dd/mm/yyyy; optional. */
+  birthDate?: string;
+  /** dd/mm/yyyy. */
+  contractDate?: string;
   signatures: { koc: SignatureBox; company: SignatureBox };
 }
 
@@ -76,11 +82,25 @@ export function validateForm(v: FormValues, pages: PageSize[]): Issue[] {
     warn("taxCode", "Mã số thuế thường có 10 số, 10 số-3 số, hoặc 12 số (trùng số CCCD) – soát lại");
   }
 
+  const birth = (v.birthDate ?? "").trim();
+  if (birth && !isValidDmy(birth)) warn("birthDate", "Ngày sinh nên có dạng ngày/tháng/năm, ví dụ 18/01/2000");
+  const cdate = (v.contractDate ?? "").trim();
+  if (!cdate) {
+    if (v.contractDate !== undefined) warn("contractDate", "Chưa có ngày hợp đồng");
+  } else if (!isValidDmy(cdate)) warn("contractDate", "Ngày hợp đồng nên có dạng ngày/tháng/năm, ví dụ 12/11/2026");
+  else if (normalizeMonth(v.month) && Number(cdate.split("/")[1]) !== Number(normalizeMonth(v.month))) {
+    warn("month", `Tháng T${normalizeMonth(v.month)} khác tháng của ngày hợp đồng (${cdate}) – kiểm tra lại`);
+  }
+
   const boxes: [IssueTarget, SignatureBox, string][] = [
     ["signatureKoc", v.signatures.koc, "KOC"],
     ["signatureCompany", v.signatures.company, "Công ty"],
   ];
+  if (v.signatures.koc.removed && v.signatures.company.removed) {
+    err("signatureKoc", "Đã xóa cả 2 ô ký – cần ít nhất 1 ô ký (bấm “Thêm lại”)");
+  }
   for (const [target, box, label] of boxes) {
+    if (box.removed) continue;
     const page = pages[box.page - 1];
     if (!page) err(target, `Ô ký ${label} nằm ở trang không tồn tại`);
     else if (!rectInsidePage(box, page)) err(target, `Ô ký ${label} nằm ngoài trang`);
@@ -89,14 +109,23 @@ export function validateForm(v: FormValues, pages: PageSize[]): Issue[] {
     if (box.signer !== undefined && !box.signer?.trim()) warn(target, `Chưa chọn người ký cho ô ${label}`);
   }
   const kocSigner = v.signatures.koc.signer?.trim();
-  if (kocSigner && v.partnerName.trim() && toUpperVi(kocSigner) !== toUpperVi(v.partnerName)) {
+  if (!v.signatures.koc.removed && kocSigner && v.partnerName.trim() && toUpperVi(kocSigner) !== toUpperVi(v.partnerName)) {
     warn("signatureKoc", `Người ký ô KOC (${toUpperVi(kocSigner)}) khác tên đối tác (${toUpperVi(v.partnerName)})`);
   }
   const { koc, company } = v.signatures;
-  if (koc.page === company.page && rectsOverlap(koc, company)) {
+  if (!koc.removed && !company.removed && koc.page === company.page && rectsOverlap(koc, company)) {
     warn("signatureCompany", "Hai ô ký đang chồng lên nhau");
   }
   return issues;
+}
+
+/** dd/mm/yyyy that is a real calendar date. */
+export function isValidDmy(s: string): boolean {
+  const m = s.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  if (!m) return false;
+  const [d, mo, y] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  const dt = new Date(Date.UTC(y, mo - 1, d));
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === mo - 1 && dt.getUTCDate() === d && y > 1900;
 }
 
 export const hasErrors = (issues: Issue[]) => issues.some((i) => i.level === "error");

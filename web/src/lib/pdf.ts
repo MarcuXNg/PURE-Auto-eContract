@@ -1,6 +1,6 @@
 import * as pdfjs from "pdfjs-dist";
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
-import type { SignatureBox } from "@pure/shared";
+import { activeBoxKeys, type SignatureBox } from "@pure/shared";
 import { drawBoxesOnPdf, type PdfRect } from "./finalPdf";
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
@@ -29,7 +29,7 @@ export async function exportPng(
   boxes: { koc: SignatureBox; company: SignatureBox },
   baseName: string,
 ) {
-  const pages = [...new Set([boxes.koc.page, boxes.company.page])].sort((a, b) => a - b);
+  const pages = [...new Set(activeBoxKeys(boxes).map((k) => boxes[k].page))].sort((a, b) => a - b);
   for (const n of pages) {
     const page = await doc.getPage(n);
     const scale = 2;
@@ -65,7 +65,7 @@ export async function captureSignatureArea(
 ): Promise<Blob> {
   const scale = 2.5;
   const margin = 70; // pt around the boxes, enough to include the headings above
-  const pages = [...new Set([boxes.koc.page, boxes.company.page])].sort((a, b) => a - b);
+  const pages = [...new Set(activeBoxKeys(boxes).map((k) => boxes[k].page))].sort((a, b) => a - b);
   const crops: HTMLCanvasElement[] = [];
   for (const n of pages) {
     const page = await doc.getPage(n);
@@ -74,7 +74,7 @@ export async function captureSignatureArea(
     full.width = vp.width;
     full.height = vp.height;
     await page.render({ canvas: full, viewport: vp }).promise;
-    const onPage = (["koc", "company"] as const).filter((k) => boxes[k].page === n);
+    const onPage = activeBoxKeys(boxes).filter((k) => boxes[k].page === n);
     const ctx = full.getContext("2d")!;
     for (const key of onPage) {
       const b = boxes[key];
@@ -140,7 +140,7 @@ export async function exportFinalPdf(
 ): Promise<string> {
   const rects: PdfRect[] = [];
   if (opts.showBoxes) {
-    for (const key of ["koc", "company"] as const) {
+    for (const key of activeBoxKeys(boxes)) {
       const b = boxes[key];
       const vp = (await doc.getPage(b.page)).getViewport({ scale: 1 });
       const [x1, y1] = vp.convertToPdfPoint(b.x, b.y) as [number, number];

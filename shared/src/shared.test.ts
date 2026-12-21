@@ -124,3 +124,32 @@ describe("tax code validation", () => {
     expect(tax("12345")).toHaveLength(1);
   });
 });
+
+describe("dates and deleted boxes", () => {
+  const base = {
+    partnerName: "A B", email: "a@b.vn", cccd: "001234567890", nameAscii: "B", brand: "AXE", month: "11",
+    signatures: {
+      koc: { page: 1, x: 10, y: 10, w: 100, h: 50, anchor: null, found: true },
+      company: { page: 1, x: 300, y: 10, w: 100, h: 50, anchor: null, found: true },
+    },
+  };
+  const pages = [{ width: 595, height: 842 }];
+  it("checks dd/mm/yyyy dates and the month against the contract date", async () => {
+    const { validateForm, isValidDmy } = await import("./validate.js");
+    expect(isValidDmy("12/11/2026")).toBe(true);
+    expect(isValidDmy("31/02/2026")).toBe(false);
+    expect(isValidDmy("1/1/2026")).toBe(false);
+    const t = (x: object) => validateForm({ ...base, ...x }, pages).map((i) => i.target);
+    expect(t({ contractDate: "12/11/2026", birthDate: "18/01/2000" })).toEqual([]);
+    expect(t({ contractDate: "" })).toEqual(["contractDate"]);
+    expect(t({ contractDate: "12/10/2026" })).toEqual(["month"]);
+    expect(t({ contractDate: "12/11/2026", birthDate: "2000" })).toEqual(["birthDate"]);
+  });
+  it("a deleted box is not checked; deleting both is an error", async () => {
+    const { validateForm } = await import("./validate.js");
+    const bad = { ...base.signatures.company, x: 9999, removed: true };
+    expect(validateForm({ ...base, signatures: { ...base.signatures, company: bad } }, pages)).toEqual([]);
+    const both = { koc: { ...base.signatures.koc, removed: true }, company: { ...base.signatures.company, removed: true } };
+    expect(validateForm({ ...base, signatures: both }, pages).some((i) => i.level === "error")).toBe(true);
+  });
+});

@@ -14,6 +14,8 @@ export interface ContractContext {
   companyLines: Line[];
   headerLines: Line[];
   partnerName: string | null;
+  contractDate: string | null;
+  birthDate: string | null;
   email: string | null;
   cccd: string | null;
   companyName: string | null;
@@ -139,7 +141,7 @@ export function buildContractData(c: ContractContext): ContractData {
     hop_dong: {
       loai,
       so_hop_dong: soHd,
-      ngay_lap: ngayLap,
+      ngay_lap: c.contractDate ?? ngayLap,
       ngay_hieu_luc: hieuLuc ? dmy(hieuLuc[1]!, hieuLuc[2]!, hieuLuc[3]!) : hieuLucKy ? ngayLap : null,
       can_cu_phap_ly: canCu.length ? canCu : null,
       so_ban_goc: soBan ? Number(soBan[1]) : null,
@@ -158,7 +160,7 @@ export function buildContractData(c: ContractContext): ContractData {
     },
     ben_cong_tac_vien: {
       ho_ten: c.partnerName,
-      ngay_sinh: k(/Ngày\s*sinh|Sinh\s*ngày/)?.match(/\d{1,2}\/\d{1,2}\/\d{4}/)?.[0] ?? null,
+      ngay_sinh: c.birthDate ?? k(/Ngày\s*sinh|Sinh\s*ngày/)?.match(/\d{1,2}\/\d{1,2}\/\d{4}/)?.[0] ?? null,
       cccd: {
         so: c.cccd,
         ngay_cap: k(/Ngày\s*cấp|Cấp\s*ngày/)?.match(/\d{1,2}\/\d{1,2}\/\d{4}/)?.[0] ?? null,

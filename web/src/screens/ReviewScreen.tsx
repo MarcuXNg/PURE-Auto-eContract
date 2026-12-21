@@ -161,6 +161,7 @@ export function ReviewScreen(props: {
           </div>
           <Row label="Tên đối tác (VIẾT HOA)" value={toUpperVi(form.partnerName)} target="partnerName" old={toUpperVi(original.partnerName)} />
           <Row label="Tên đối tác (Hoa chữ đầu)" value={toTitleVi(form.partnerName)} />
+          <Row label="Ngày sinh (KOC)" value={form.birthDate.trim()} display={form.birthDate.trim() || "(không có)"} target="birthDate" old={original.birthDate} />
           <Row label="Email" value={form.email.trim()} target="email" old={original.email} />
           <Row
             label="CCCD"
@@ -176,6 +177,7 @@ export function ReviewScreen(props: {
             target="taxCode"
             old={original.taxCode}
           />
+          <Row label="Ngày hợp đồng" value={form.contractDate.trim()} target="contractDate" old={original.contractDate} />
           <Row label="Phương thức ký" value="EKYC" />
           <PartiesPanel session={session} />
           <details className="contract-json">
@@ -186,6 +188,7 @@ export function ReviewScreen(props: {
             <h4>Vị trí ô ký</h4>
             {(["koc", "company"] as const).map((w) => {
               const b = form.signatures[w];
+              if (b.removed) return <div key={w}>{w === "koc" ? "① KOC" : "② Công ty"}: <em>đã xóa ô ký này</em></div>;
               return (
                 <div key={w}>
                   {w === "koc" ? "① KOC" : "② Công ty"}: <strong>{b.signer || "(chưa chọn người ký)"}</strong> ·{" "}

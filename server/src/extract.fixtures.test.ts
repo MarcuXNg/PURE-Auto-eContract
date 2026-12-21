@@ -15,6 +15,15 @@ function textOf(rows: string[]): PdfText {
   return { pages: [{ width: 595, height: 842, lines }], charCount: 999 };
 }
 
+/** Free layout: [y, [x, text][]] rows on one A4 page. */
+function layout(rows: [number, [number, string][]][]): PdfText {
+  const lines = rows.map(([y, segs]) => {
+    const segments = segs.map(([x, t]) => ({ text: t, x, y, w: t.length * 6, h: 12 }));
+    return { page: 1, text: segs.map((g) => g[1]).join("\t"), x: segs[0]![0], y, w: 480, h: 12, segments };
+  });
+  return { pages: [{ width: 595, height: 842, lines }], charCount: 999 };
+}
+
 const FIX = path.resolve(import.meta.dirname, "../../test/fixtures");
 const read = (f: string) => fs.readFileSync(path.join(FIX, f));
 
@@ -104,7 +113,9 @@ describe("extractor accuracy on fake fixtures", () => {
       "Điều 1. Nội dung.",
       "KOC\tĐẠI DIỆN CÔNG TY",
     ]));
-    expect(r.signatures.koc.found).toBe(false);
+    // The role-titled signature row is used, never the party heading at the top.
+    expect(r.signatures.koc.anchor).toBe("KOC");
+    expect(r.signatures.company.anchor).toBe("ĐẠI DIỆN CÔNG TY");
   });
 
   it("a personal tax code on the KOC side does not hide which party is the company", () => {
@@ -296,6 +307,112 @@ describe("extractor accuracy on fake fixtures", () => {
     const r = await extractContract("x.pdf", read("hop-dong-mau-GIA-6.pdf"));
     expect(r.fields.taxCode.value).toBeNull();
     expect(r.fields.taxCode.confidence).toBe("missing");
+  });
+
+  it("contract date from '… lập ngày 12 tháng 11 năm 2026 …' → 12/11/2026, not a legal reference date", () => {
+    const r = extractFields("x.pdf", textOf([
+      "Căn cứ Bộ luật Dân sự ngày 24 tháng 11 năm 2015;",
+      "Hợp đồng này được lập ngày 12 tháng 11 năm 2026 tại Hà Nội, giữa:",
+      "BÊN A: CÔNG TY TNHH PURE MẪU",
+      "BÊN B (KOC):",
+      "Họ và tên: PHAN THỊ SÁU",
+      "Ngày sinh: 18/1/2000",
+      "Điều 1. Nội dung.",
+    ]));
+    expect(r.fields.contractDate).toMatchObject({ value: "12/11/2026", confidence: "sure" });
+    expect(r.fields.birthDate).toMatchObject({ value: "18/01/2000", confidence: "sure" });
+  });
+
+  it("birth date in words, only from the KOC section; impossible dates rejected", () => {
+    const r = extractFields("x.pdf", textOf([
+      "BÊN A: CÔNG TY TNHH PURE MẪU",
+      "Đại diện: Ông TRẦN VĂN MẪU – Ngày sinh: 01/01/1970",
+      "BÊN B (KOC):",
+      "Họ và tên: LÊ VĂN NĂM",
+      "Sinh ngày 05 tháng 03 năm 1999",
+      "Điều 1. Nội dung.",
+      "Hà Nội, ngày 31 tháng 02 năm 2026",
+    ]));
+    expect(r.fields.birthDate.value).toBe("05/03/1999");
+    expect(r.fields.contractDate.value).toBeNull(); // 31/02 is not a date
+  });
+
+  it("signature block titled 'CỘNG TÁC VIÊN' and 'CÔNG TY …' with name and job title below", () => {
+    const r = extractFields("x.pdf", layout([
+      [60, [[60, "BÊN A: CÔNG TY TNHH PURE MẪU"]]],
+      [80, [[60, "BÊN B: Cộng tác viên"]]],
+      [100, [[60, "Cộng tác viên: LÊ VĂN NĂM"]]],
+      [120, [[60, "Điều 1. Nội dung."]]],
+      [500, [[90, "CÔNG TY TNHH PURE MẪU"], [380, "CỘNG TÁC VIÊN"]]],
+      [620, [[110, "NGUYỄN MINH VŨ"], [390, "LÊ VĂN NĂM"]]],
+      [636, [[120, "Giám đốc"]]],
+    ]));
+    expect(r.signatures.koc).toMatchObject({ anchor: "CỘNG TÁC VIÊN", found: true });
+    expect(r.signatures.company).toMatchObject({ anchor: "CÔNG TY TNHH PURE MẪU", found: true });
+    expect(r.signatures.koc.y).toBeGreaterThan(512);
+    expect(r.signatures.koc.y + r.signatures.koc.h).toBeLessThan(620);
+    expect(r.signatures.company.signer).toBe("NGUYỄN MINH VŨ");
+    expect(r.signatures.koc.signer).toBe("LÊ VĂN NĂM");
+    expect(r.people.find((p) => p.role === "company")).toMatchObject({ name: "NGUYỄN MINH VŨ", title: "Giám đốc" });
+  });
+
+  it("company letterhead in the page footer is not a signature title", () => {
+    const r = extractFields("x.pdf", layout([
+      [60, [[60, "BÊN A: CÔNG TY TNHH PURE MẪU"]]],
+      [80, [[60, "BÊN B (KOC): LÊ VĂN NĂM"]]],
+      [120, [[60, "Điều 1. Nội dung."]]],
+      [500, [[90, "ĐẠI DIỆN BÊN A"], [380, "ĐẠI DIỆN BÊN B"]]],
+      [620, [[110, "NGUYỄN MINH VŨ"], [390, "LÊ VĂN NĂM"]]],
+      [700, [[90, "CÔNG TY TNHH PURE MẪU"]]],
+      [810, [[60, "CÔNG TY TNHH PURE MẪU"]]],
+    ]));
+    expect(r.signatures.company.anchor).toBe("ĐẠI DIỆN BÊN A");
+  });
+
+  it("job title above the name in the company block", () => {
+    const r = extractFields("x.pdf", layout([
+      [60, [[60, "BÊN A: CÔNG TY TNHH PURE MẪU"]]],
+      [80, [[60, "BÊN B (KOC): LÊ VĂN NĂM"]]],
+      [120, [[60, "Điều 1. Nội dung."]]],
+      [500, [[90, "ĐẠI DIỆN BÊN A"], [380, "ĐẠI DIỆN BÊN B"]]],
+      [620, [[110, "Giám đốc"], [390, "LÊ VĂN NĂM"]]],
+      [636, [[110, "NGUYỄN MINH VŨ"]]],
+    ]));
+    expect(r.signatures.company.signer).toBe("NGUYỄN MINH VŨ");
+    expect(r.people.find((p) => p.role === "company")?.title).toBe("Giám đốc");
+  });
+
+  it("an ID-card photo page at the end is skipped: anchors on the page before it", () => {
+    const t = layout([
+      [60, [[60, "BÊN A: CÔNG TY TNHH PURE MẪU"]]],
+      [80, [[60, "BÊN B (KOC): LÊ VĂN NĂM"]]],
+      [120, [[60, "Điều 1. Nội dung."]]],
+      [500, [[90, "ĐẠI DIỆN BÊN A"], [380, "ĐẠI DIỆN BÊN B"]]],
+      [620, [[110, "NGUYỄN MINH VŨ"], [390, "LÊ VĂN NĂM"]]],
+    ]);
+    const photo = { width: 595, height: 842, lines: [] };
+    const caption = {
+      width: 595,
+      height: 842,
+      lines: [{ page: 3, text: "Ảnh CCCD mặt trước", x: 60, y: 60, w: 200, h: 12, segments: [{ text: "Ảnh CCCD mặt trước", x: 60, y: 60, w: 200, h: 12 }] }],
+    };
+    for (const extra of [[photo], [photo, caption]]) {
+      const r = extractFields("x.pdf", { ...t, pages: [...t.pages, ...extra] });
+      expect(r.signatures.koc).toMatchObject({ page: 1, found: true });
+      expect(r.signatures.company).toMatchObject({ page: 1, found: true });
+    }
+  });
+
+  it("no signature heading: the fallback box goes on the last text page, not the ID photo", () => {
+    const t = textOf(["BÊN A: CÔNG TY TNHH PURE MẪU", "BÊN B (KOC): LÊ VĂN NĂM", "Điều 1. Nội dung."]);
+    const caption = {
+      width: 595,
+      height: 842,
+      lines: [{ page: 3, text: "Căn cước công dân", x: 60, y: 60, w: 200, h: 12, segments: [{ text: "Căn cước công dân", x: 60, y: 60, w: 200, h: 12 }] }],
+    };
+    const r = extractFields("x.pdf", { ...t, pages: [...t.pages, { width: 595, height: 842, lines: [] }, caption] });
+    expect(r.signatures.koc).toMatchObject({ page: 1, found: false });
+    expect(r.signatures.company.page).toBe(1);
   });
 
   it("scanned PDF: no text → all fields missing, boxes not found, notice shown", async () => {

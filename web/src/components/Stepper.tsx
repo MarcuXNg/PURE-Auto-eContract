@@ -1,3 +1,4 @@
+import { activeBoxKeys } from "@pure/shared";
 import { hasErrors, type IssueTarget } from "@pure/shared";
 import { issuesFor } from "../lib/form";
 import type { QueueItem } from "../lib/session";
@@ -37,7 +38,8 @@ export function stepStatuses(item: QueueItem | null): StepStatus[] {
   const issues = issuesFor(s);
   const cccdPending = !s.form.cccd && !!s.result.fields.cccd.candidates?.length;
   const infoOk = !cccdPending && !hasErrors(issues.filter((i) => !SIGN_TARGETS.includes(i.target)));
-  const signers = s.form.signatures.koc.signer?.trim() && s.form.signatures.company.signer?.trim();
+  const sig = s.form.signatures;
+  const signers = activeBoxKeys(sig).length > 0 && activeBoxKeys(sig).every((k) => sig[k].signer?.trim());
   const boxesOk = !!signers && !hasErrors(issues.filter((i) => SIGN_TARGETS.includes(i.target)));
   if (item.stage === "review") {
     st[2] = st[3] = "done";

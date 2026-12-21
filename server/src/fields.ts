@@ -28,7 +28,7 @@ const KOC_HEADING = /CỘNG\s*TÁC\s*VIÊN|Cộng\s*tác\s*viên|\bCTV\b|\bKOC\b
 /** Words that describe a party, never part of a person's name. */
 /** Job titles printed in signature blocks – never a person's name. */
 const JOB_TITLE =
-  /^(?:TỔNG\s*|PHÓ\s*)?(?:GIÁM\s*ĐỐC|CHỦ\s*TỊCH|TRƯỞNG\s*PHÒNG|KẾ\s*TOÁN(?:\s*TRƯỞNG)?|THỦ\s*TRƯỞNG|ĐẠI\s*DIỆN|NGƯỜI\s*ĐẠI\s*DIỆN)(?:\s+[\p{L}]+)?$/iu;
+  /^(?:TỔNG\s*|PHÓ\s*)?(?:GIÁM\s*ĐỐC|CHỦ\s*TỊCH|TRƯỞNG\s*PHÒNG|KẾ\s*TOÁN(?:\s*TRƯỞNG)?|THỦ\s*TRƯỞNG|ĐẠI\s*DIỆN|NGƯỜI\s*ĐẠI\s*DIỆN)(?:\s+[\p{L}]+){0,3}$/iu;
 const NOT_A_NAME = /^(?:BÊN|Bên)(?![\p{L}])|CUNG\s*CẤP|DỊCH\s*VỤ|CỘNG\s*TÁC\s*VIÊN|\bCTV\b|THUÊ|SỬ\s*DỤNG|KOC|CÔNG\s*TY|TNHH|CỔ\s*PHẦN|THÔNG\s*TIN/iu;
 const NAME_STOP = /\s*(?:[,;(–-]|\t|Chức\s*vụ|Sinh\s*ngày|Ngày\s*sinh|Năm\s*sinh|Giới\s*tính|Quốc\s*tịch|CCCD|CMND|Số\s*CCCD).*$/i;
 const NAME_VALUE = /^[\p{L}]+(?:\s+[\p{L}]+){1,5}$/u;
@@ -198,6 +198,75 @@ function findCccd(lines: Line[], sections: Section[], roles: Roles): Field {
   return { value: null, confidence: "missing", note: "Không tìm thấy số CCCD 12 số – gõ tay" };
 }
 
+/** "ngày 12 tháng 11 năm 2026" or "12/11/2026" → "12/11/2026" (null when not a real date). */
+export function parseViDate(text: string): string | null {
+  const m =
+    text.match(/ngày\s*(\d{1,2})\s*tháng\s*(\d{1,2})\s*năm\s*(\d{4})/i) ??
+    text.match(/(?<!\d)(\d{1,2})\s*[/.-]\s*(\d{1,2})\s*[/.-]\s*(\d{4})(?!\d)/);
+  if (!m) return null;
+  const d = Number(m[1]);
+  const mo = Number(m[2]);
+  const y = Number(m[3]);
+  const dt = new Date(Date.UTC(y, mo - 1, d));
+  if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== d) return null;
+  return `${String(d).padStart(2, "0")}/${String(mo).padStart(2, "0")}/${y}`;
+}
+
+/** KOC's date of birth: "Ngày sinh: 18/01/2000", "Sinh ngày 18 tháng 01 năm 2000" in the KOC section. */
+function findBirthDate(koc: Section | undefined, all: Line[], rolesSure: boolean): Field {
+  const LABEL = /(?:Ngày\s*(?:tháng\s*năm\s*)?sinh|Sinh\s*ngày|Năm\s*sinh)\s*[:：]?\s*/iu;
+  const scan = (lines: Line[]) => {
+    for (const line of lines) {
+      for (const seg of line.segments) {
+        const m = seg.text.match(LABEL);
+        if (!m || m.index === undefined) continue;
+        const rest = seg.text.slice(m.index + m[0].length);
+        const v = parseViDate(/^ngày/i.test(rest) ? rest : `x ${rest}`.replace(/^x\s*(\d)/, "$1")) ??
+          parseViDate(`ngày ${rest.replace(/^\s*ngày\s*/i, "")}`);
+        if (v) return { v, line, seg };
+      }
+    }
+    return null;
+  };
+  const inKoc = scan(koc?.lines ?? []);
+  if (inKoc) {
+    return rolesSure
+      ? { value: inKoc.v, confidence: "sure", source: sourceOf(inKoc.line, inKoc.seg) }
+      : { value: inKoc.v, confidence: "check", note: UNSURE_ROLES, source: sourceOf(inKoc.line, inKoc.seg) };
+  }
+  if (!koc) {
+    const any = scan(all);
+    if (any) return { value: any.v, confidence: "check", note: "Không nằm trong mục của KOC – soát lại", source: sourceOf(any.line, any.seg) };
+  }
+  return { value: null, confidence: "missing", note: "Không thấy ngày sinh của KOC – hợp đồng không có thì để trống" };
+}
+
+/**
+ * Contract date. Best: a sentence that says the contract is made/signed on a date
+ * ("Hôm nay, ngày …", "… được lập ngày 12 tháng 11 năm 2026 …", "Hà Nội, ngày …").
+ * Dates in legal references, birth dates and ID issue dates are skipped.
+ */
+function findContractDate(lines: Line[]): Field {
+  const SKIP = /Căn\s*cứ|sinh|cấp|Bộ\s*luật|Luật|Nghị\s*định|Thông\s*tư|Quyết\s*định|Giấy\s*(?:chứng|phép)|hiệu\s*lực|thanh\s*toán|hạn/i;
+  const SIGNED = /(?:Hôm\s*nay|lập|thành\s*lập|ký\s*kết|được\s*ký|giao\s*kết)[^.;]*?ngày\s*\d{1,2}\s*tháng/i;
+  const PLACE = /^[\p{L}\s.]{2,40},\s*ngày\s*\d{1,2}\s*tháng/u;
+  for (const re of [SIGNED, PLACE]) {
+    for (const line of lines) {
+      const t = line.text.replace(/\t/g, " ");
+      if (!re.test(t)) continue;
+      const v = parseViDate(t.slice(t.search(/ngày\s*\d/i)));
+      if (v) return { value: v, confidence: "sure", source: sourceOf(line) };
+    }
+  }
+  for (const line of lines) {
+    const t = line.text.replace(/\t/g, " ");
+    if (SKIP.test(t) || !/ngày\s*\d{1,2}\s*tháng\s*\d{1,2}\s*năm/i.test(t)) continue;
+    const v = parseViDate(t);
+    if (v) return { value: v, confidence: "check", note: "Ngày đầu tiên ghi trong hợp đồng – soát lại", source: sourceOf(line) };
+  }
+  return { value: null, confidence: "missing", note: "Không tìm thấy ngày hợp đồng – gõ tay (ngày/tháng/năm)" };
+}
+
 /** KOC's tax code: "Mã số thuế (cá nhân): …" / "MST: …" inside the KOC section. */
 function findTaxCode(koc: Section | undefined, rolesSure: boolean): Field {
   for (const line of koc?.lines ?? []) {
@@ -268,7 +337,7 @@ function findBrand(lines: Line[], fileName: string): Field {
   return { value: null, confidence: "missing", note: "Không tìm thấy nhãn hàng – gõ tay" };
 }
 
-function findMonth(lines: Line[], fileName: string): Field {
+function findMonth(lines: Line[], fileName: string, contractDate: Field): Field {
   for (const line of lines) {
     const m =
       line.text.match(/Tháng\s*(?:thực\s*hiện|triển\s*khai|chiến\s*dịch)\s*[:：]?\s*(\d{1,2})\b/i) ??
@@ -284,41 +353,55 @@ function findMonth(lines: Line[], fileName: string): Field {
   }
   const fromName = parseFileName(fileName).month;
   if (fromName) return { value: fromName, confidence: "check", note: "Lấy từ tên file PDF – soát lại" };
-  for (const line of lines) {
-    const m = line.text.match(/ngày\s*\d{1,2}\s*tháng\s*(\d{1,2})\s*năm\s*\d{4}/i) ?? line.text.match(/\b\d{1,2}\/(\d{1,2})\/\d{4}\b/);
-    const v = m ? normalizeMonth(m[1]!) : null;
-    if (v) return { value: v, confidence: "check", note: "Đoán từ ngày ghi trong hợp đồng – soát lại", source: sourceOf(line) };
+  if (contractDate.value) {
+    const v = normalizeMonth(contractDate.value.split("/")[1]!);
+    if (v) return { value: v, confidence: "check", note: "Lấy từ ngày hợp đồng – soát lại", source: contractDate.source };
   }
   return { value: null, confidence: "missing", note: "Không tìm thấy tháng – gõ tay" };
 }
 
 interface Anchor {
   party: Party;
+  /** found by a role title ("CỘNG TÁC VIÊN", "CÔNG TY …") rather than "ĐẠI DIỆN BÊN A/B" */
+  byRole?: boolean;
   line: Line;
   seg: Segment;
 }
 
 const STRONG_ANCHOR = /^ĐẠI\s*DIỆN\s*BÊN\s*([AB])(?![\p{L}])/u;
 const WEAK_ANCHOR = /^BÊN\s*([AB])\s*(?:\([^)]*\))?$/u;
+/** Signature block titled by role instead of party letter (only after the contract body). */
+const KOC_ANCHOR = /^(?:ĐẠI\s*DIỆN\s*)?(?:BÊN\s*)?(?:CỘNG\s*TÁC\s*VIÊN|CTV|KOC)(?:\s*\([^)]*\))?$/u;
+const COMPANY_ANCHOR = /^(?:ĐẠI\s*DIỆN\s*)?(?:BÊN\s*)?(?:QUÝ\s*)?CÔNG\s*TY(?![\p{L}])/u;
 
 /**
  * Signature anchors on the LAST page that has any. "ĐẠI DIỆN BÊN A/B" is always accepted; a bare "BÊN A" only
  * after the body of the contract has started (so the party headings at the top are never taken as anchors).
  */
-function findAnchors(text: PdfText, afterBody: (line: Line) => boolean): Anchor[] {
+function findAnchors(text: PdfText, afterBody: (line: Line) => boolean, roles: Roles): Anchor[] {
   for (let p = text.pages.length - 1; p >= 0; p--) {
+    const ph = text.pages[p]!.height;
+    // Letterhead / footer lines repeat the company name on every page: never a signature title.
+    const inMargin = (seg: Segment) => seg.y < ph * 0.08 || seg.y > ph * 0.92;
     const anchors: Anchor[] = [];
     for (const line of text.pages[p]!.lines) {
       if (BODY_START.test(line.text)) continue;
       for (const seg of line.segments) {
         const t = seg.text.trim();
-        if (t.length > 40 || t !== t.toUpperCase()) continue;
-        const m = t.match(STRONG_ANCHOR) ?? (afterBody(line) ? t.match(WEAK_ANCHOR) : null);
-        if (m) anchors.push({ party: m[1] as Party, line, seg });
+        if (t.length > 90 || t !== t.toUpperCase()) continue;
+        const m = t.length <= 40 ? (t.match(STRONG_ANCHOR) ?? (afterBody(line) ? t.match(WEAK_ANCHOR) : null)) : null;
+        if (m) anchors.push({ party: m[1] as Party, line, seg, byRole: false });
+        else if (!afterBody(line) || inMargin(seg)) continue;
+        else if (t.length <= 40 && KOC_ANCHOR.test(t)) anchors.push({ party: roles.koc, line, seg, byRole: true });
+        else if (COMPANY_ANCHOR.test(t)) anchors.push({ party: roles.company, line, seg, byRole: true });
       }
     }
+    // "ĐẠI DIỆN BÊN A/B" wins over a role title ("CỘNG TÁC VIÊN", "CÔNG TY …") for the same party.
     const last = new Map<Party, Anchor>();
-    for (const a of anchors) last.set(a.party, a);
+    for (const a of anchors) {
+      const prev = last.get(a.party);
+      if (!prev || prev.byRole || !a.byRole) last.set(a.party, a);
+    }
     if (last.size) return [...last.values()];
   }
   return [];
@@ -355,21 +438,43 @@ function boxUnder(
   const top = best.next ? best.top + Math.max(4, (best.gap - h) / 2) : best.top + 4;
   const x = Math.max(0, Math.min(page.width - w, center - w / 2));
   const y = Math.max(0, Math.min(page.height - h, top));
-  const name = best.next ? cleanName(best.next.seg.text) : null;
+  // Under the signing space: the name, with the job title just above or just below it
+  // ("NGUYỄN MINH VŨ" / "Giám đốc"  or  "Giám đốc" / "NGUYỄN MINH VŨ").
+  const after = best.next ? below.slice(below.indexOf(best.next)) : [];
+  const isTitle = (t: string) => JOB_TITLE.test(t.trim().replace(/[.:]+$/, ""));
+  let nameItem = after[0] ?? null;
+  let title: string | null = null;
+  if (nameItem && isTitle(nameItem.seg.text) && after[1]) {
+    title = nameItem.seg.text.trim();
+    nameItem = after[1];
+  } else if (after[1] && isTitle(after[1].seg.text) && after[1].seg.y - (after[0]!.seg.y + after[0]!.seg.h) < 30) {
+    title = after[1].seg.text.trim();
+  }
+  // e.g. "GIÁM ĐỐC" between the anchor and the blank signing space
+  title ??=
+    below
+      .filter((b) => b.seg.y < best.top + 1)
+      .map((b) => b.seg.text.trim())
+      .find((t) => !/^\(/.test(t) && !/\)$/.test(t) && t === t.toUpperCase() && /\p{L}/u.test(t) && isTitle(t)) ?? null;
+  const name = nameItem ? cleanName(nameItem.seg.text) : null;
   return {
     box: { page: a.line.page, x, y, w, h, anchor: a.seg.text.trim(), found: true },
-    name: name && best.next ? { value: name, source: sourceOf(best.next.line, best.next.seg) } : null,
-    // e.g. "GIÁM ĐỐC" between the anchor and the blank signing space
-    title:
-      below
-        .filter((b) => b.seg.y < best.top + 1)
-        .map((b) => b.seg.text.trim())
-        .find((t) => !/^\(/.test(t) && !/\)$/.test(t) && t === t.toUpperCase() && /\p{L}/u.test(t)) ?? null,
+    name: name && nameItem ? { value: name, source: sourceOf(nameItem.line, nameItem.seg) } : null,
+    title,
   };
 }
 
+/** A page that is only an image, or a short caption over a photo of an ID card ("Ảnh CCCD", "Căn cước công dân"). */
+function isAttachmentPage(page: PdfText["pages"][number]): boolean {
+  if (page.lines.length === 0) return true;
+  return page.lines.length <= 6 && page.lines.some((l) => /căn\s*cước|CCCD|CMND|chứng\s*minh|hộ\s*chiếu|giấy\s*tờ/iu.test(l.text));
+}
+
 function fallbackBox(text: PdfText, side: "left" | "right"): SignatureBox {
-  const pageNo = text.pages.length;
+  // Last page with text: trailing pages that are only images (e.g. a photo of the ID card) are skipped.
+  let pageNo = text.pages.length;
+  while (pageNo > 1 && isAttachmentPage(text.pages[pageNo - 1]!)) pageNo--;
+  if (text.pages.every((pg) => pg.lines.length === 0)) pageNo = text.pages.length; // fully scanned: nothing to go by
   const p = text.pages[pageNo - 1]!;
   return {
     page: pageNo,
@@ -396,7 +501,7 @@ export function extractFields(
   const bodyLine = bodyIdx === -1 ? undefined : lines[bodyIdx];
   const afterBody = (l: Line) =>
     !!bodyLine && (l.page > bodyLine.page || (l.page === bodyLine.page && l.y > bodyLine.y));
-  const anchors = findAnchors(text, afterBody);
+  const anchors = findAnchors(text, afterBody, roles);
   const kocAnchor = anchors.find((a) => a.party === roles.koc);
   const companyAnchor = anchors.find((a) => a.party === roles.company);
   const kocSig = kocAnchor ? boxUnder(kocAnchor, text) : null;
@@ -409,6 +514,11 @@ export function extractFields(
   };
 
   const partnerName = findName(lines, kocSection, roles.sure, kocSig?.name ?? null);
+  const headerEnd = bodyIdx === -1 ? lines.length : bodyIdx;
+  // Prefer a date near the top (header); fall back to the whole document.
+  const headerDate = findContractDate(lines.slice(0, headerEnd));
+  const contractDate = headerDate.value ? headerDate : findContractDate(lines);
+  const birthDate = findBirthDate(kocSection, lines, roles.sure);
 
   // Everyone we can name: party sections first, then names printed under the signature anchors.
   const people: Person[] = [];
@@ -433,7 +543,8 @@ export function extractFields(
     const role: Person["role"] = party === roles.koc ? "koc" : party === roles.company ? "company" : null;
     const label = party ? `Bên ${party} – ${role === "koc" ? "KOC" : "đại diện công ty"}` : "Tên trong hợp đồng";
     const email = role === "koc" ? (findEmail(lines, sections, roles).value ?? null) : sectionEmail(party);
-    people.push({ name, party, role, label, source, email, organization: role === "company" ? organization(party) : null });
+    const title = role === "company" ? (companySig?.title ?? null) : null;
+    people.push({ name, party, role, label, source, email, title, organization: role === "company" ? organization(party) : null });
   };
   addPerson(partnerName.value, roles.koc, partnerName.source);
   for (const sec of sections) {
@@ -455,6 +566,8 @@ export function extractFields(
     companyLines: sections.find((x) => x.party === roles.company)?.lines ?? [],
     headerLines: lines.slice(0, bodyIdx === -1 ? lines.length : bodyIdx),
     partnerName: partnerName.value,
+    contractDate: contractDate.value,
+    birthDate: birthDate.value,
     email: findEmail(lines, sections, roles).value,
     cccd: findCccd(lines, sections, roles).value,
     companyName: people.find((p) => p.role === "company")?.organization ?? organization(roles.company),
@@ -472,7 +585,9 @@ export function extractFields(
       email: findEmail(lines, sections, roles),
       cccd: findCccd(lines, sections, roles),
       brand: findBrand(lines, fileName),
-      month: findMonth(lines, fileName),
+      month: findMonth(lines, fileName, contractDate),
+      birthDate,
+      contractDate,
       taxCode: findTaxCode(kocSection, roles.sure),
     },
     signatures,

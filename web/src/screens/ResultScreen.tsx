@@ -178,6 +178,18 @@ export function ResultScreen(props: {
           </FieldRow>
 
           <FieldRow
+            label="Ngày sinh (KOC)"
+            status={st("birthDate", "birthDate")}
+            copyValue={form.birthDate.trim() || undefined}
+            issues={of("birthDate")}
+            note={note("birthDate", "birthDate")}
+            source={result.fields.birthDate?.source}
+            onShowSource={showSource}
+          >
+            <input className="mono" inputMode="numeric" placeholder="ngày/tháng/năm – không bắt buộc" value={form.birthDate} onChange={(e) => set({ birthDate: e.target.value })} />
+          </FieldRow>
+
+          <FieldRow
             label="Email"
             status={st("email", "email")}
             copyValue={form.email.trim()}
@@ -262,6 +274,18 @@ export function ResultScreen(props: {
             />
           </FieldRow>
 
+          <FieldRow
+            label="Ngày hợp đồng"
+            status={st("contractDate", "contractDate")}
+            copyValue={form.contractDate.trim() || undefined}
+            issues={of("contractDate")}
+            note={note("contractDate", "contractDate")}
+            source={result.fields.contractDate?.source}
+            onShowSource={showSource}
+          >
+            <input className="mono" inputMode="numeric" placeholder="ngày/tháng/năm, ví dụ 12/11/2026" value={form.contractDate} onChange={(e) => set({ contractDate: e.target.value })} />
+          </FieldRow>
+
           <FieldRow label="Phương thức ký" copyValue="EKYC">
             <strong>EKYC</strong>
           </FieldRow>
@@ -285,6 +309,7 @@ export function ResultScreen(props: {
                       Trang
                       <select
                         aria-label={`Trang đặt ô ký ${which === "koc" ? "KOC" : "Công ty"}`}
+                        disabled={!!box.removed}
                         value={box.page}
                         onChange={(e) => {
                           const target = Number(e.target.value);
@@ -292,7 +317,7 @@ export function ResultScreen(props: {
                           setBox(
                             which,
                             target === original.page
-                              ? { ...original, signer: box.signer, kind: box.kind } // back to where the app found it
+                              ? { ...original, signer: box.signer, kind: box.kind, removed: box.removed } // back to where the app found it
                               : moveBoxToPage(box, target, result.pages[target - 1]!),
                           );
                           setPage(target);
@@ -307,10 +332,24 @@ export function ResultScreen(props: {
                       </select>
                       <span className="muted">/ {result.pageCount}</span>
                     </label>
-                    <button type="button" className="link" onClick={() => setPage(box.page)}>
-                      Xem
+                    {!box.removed && (
+                      <button type="button" className="link" onClick={() => setPage(box.page)}>
+                        Xem
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="link danger"
+                      aria-label={`${box.removed ? "Thêm lại" : "Xóa"} ô ký ${which === "koc" ? "KOC" : "Công ty"}`}
+                      onClick={() => setBox(which, { ...box, removed: !box.removed })}
+                    >
+                      {box.removed ? "↩ Thêm lại ô ký" : "🗑 Xóa ô ký"}
                     </button>
                   </div>
+                  {box.removed ? (
+                    <div className="muted small">Đã xóa ô ký này – không vẽ trên PDF, không có trong Copy tất cả / JSON.</div>
+                  ) : (
+                    <>
                   <div className="kind-toggle" role="radiogroup" aria-label={`Loại chữ ký ô ${which === "koc" ? "KOC" : "Công ty"}`}>
                     {(["image", "digital"] as const).map((k) => (
                       <button
@@ -341,6 +380,8 @@ export function ResultScreen(props: {
                     }}
                   />
                   <div className="muted small">{boxDescription(session, which)}</div>
+                    </>
+                  )}
                   {of(t).map((i) => (
                     <div key={i.message} className={`msg msg-${i.level}`}>
                       └ {i.message}

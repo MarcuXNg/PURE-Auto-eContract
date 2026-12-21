@@ -21,6 +21,7 @@ export function PartiesPanel({ session }: { session: Session }) {
       items: [
         ["Họ tên", toUpperVi(form.partnerName)],
         ["Họ tên (hoa chữ đầu)", toTitleVi(form.partnerName)],
+        ["Ngày sinh", form.birthDate.trim()],
         ["Email", form.email.trim()],
         ["Mã số thuế", form.taxCode.replace(/\s/g, "")],
       ],
@@ -30,6 +31,7 @@ export function PartiesPanel({ session }: { session: Session }) {
       items: [
         ["Công ty", companyOrg],
         ["Người đại diện ký", companySigner ? toUpperVi(companySigner) : null],
+        ["Chức danh", people.find((p) => p.role === "company" && p.title)?.title],
         ["Email", companyPerson?.email],
         ["Mã số thuế công ty", companyTax],
       ],

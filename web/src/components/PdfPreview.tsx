@@ -107,7 +107,7 @@ export function PdfPreview(props: {
           {highlight && highlight.page === page && <div className="highlight" style={style(highlight)} />}
           {(["koc", "company"] as const).map((which) => {
             const b = boxes[which];
-            if (b.page !== page) return null;
+            if (b.removed || b.page !== page) return null;
             return (
               <div
                 key={which}
@@ -143,7 +143,7 @@ export function PdfPreview(props: {
       {editable && onBoxChange && (
         <div className="move-boxes">
           {(["koc", "company"] as const)
-            .filter((w) => boxes[w].page !== page)
+            .filter((w) => !boxes[w].removed && boxes[w].page !== page)
             .map((w) => (
               <button
                 key={w}

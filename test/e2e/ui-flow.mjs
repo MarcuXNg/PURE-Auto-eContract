@@ -196,6 +196,31 @@ assert.equal(json.ben_cong_tac_vien.cccd.so, "001234567899"); // the corrected C
 assert.equal(json.econtract.ten_tai_lieu, "PURE - HDDV - HONGANH - DOVE T11");
 assert.equal(json.thu_lao.tong_gia_tri, null); // not in this PDF → null, never invented
 step("copy all uses the 'Tên tài liệu / Người ký' format and ends with the contract JSON");
+assert.match(all, /^- Ngày hợp đồng: 05\/11\/2026$/m); // "Ngày 05 tháng 11 năm 2026" in this PDF
+assert.match(all, /^ {3}\+ Ngày sinh: \(không có trong hợp đồng\)$/m);
+
+// Delete the company box, check it is gone everywhere, then put it back
+await page.getByRole("button", { name: "◄ Quay lại sửa" }).click();
+const sigRows = page.locator(".sig-row");
+await page.getByRole("button", { name: "Xóa ô ký Công ty" }).click();
+await sigRows.first().getByRole("button", { name: "Xem", exact: true }).click();
+await page.waitForTimeout(300);
+assert.equal(await page.locator(".page .sigbox").count(), 1);
+await page.locator(".actions").getByRole("button", { name: /Copy tất cả/ }).click();
+const noCompany = await clipboard();
+assert.match(noCompany, /^ {3}\+ Ô ký: \(đã xóa – không đặt ô ký\)$/m);
+assert.equal(JSON.parse(noCompany.slice(noCompany.indexOf("{"))).econtract.o_ky.length, 1);
+await page.getByRole("button", { name: "Xóa ô ký KOC" }).click();
+await page.getByText("Đã xóa cả 2 ô ký").first().waitFor();
+assert.ok(await page.locator(".actions").getByRole("button", { name: /Copy tất cả/ }).isDisabled());
+await page.getByRole("button", { name: "Thêm lại ô ký KOC" }).click();
+await page.getByRole("button", { name: "Thêm lại ô ký Công ty" }).click();
+await sigRows.first().getByRole("button", { name: "Xem", exact: true }).click();
+await page.waitForTimeout(300);
+assert.equal(await page.locator(".page .sigbox").count(), 2);
+await page.getByRole("button", { name: "Xem lại bản cuối ►" }).click();
+await page.getByText("Tôi đã soát thông tin và vị trí ký").click();
+step("a signature box can be deleted and added back; at least one box is required");
 
 // Screenshot of the two signature boxes goes to the clipboard as an image
 await page.getByRole("button", { name: "📷 Copy ảnh vùng 2 ô ký" }).click();

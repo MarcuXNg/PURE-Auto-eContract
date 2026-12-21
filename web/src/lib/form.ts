@@ -23,6 +23,8 @@ export interface Form {
   brand: string;
   month: string;
   taxCode: string;
+  birthDate: string;
+  contractDate: string;
   /** null = derived automatically from partnerName. */
   nameAsciiOverride: string | null;
   signatures: { koc: SignatureBox; company: SignatureBox };
@@ -48,6 +50,8 @@ export function initialForm(r: ExtractResult): Form {
     brand: v("brand"),
     month: v("month"),
     taxCode: r.fields.taxCode?.value ?? "",
+    birthDate: r.fields.birthDate?.value ?? "",
+    contractDate: r.fields.contractDate?.value ?? "",
     nameAsciiOverride: null,
     signatures: { koc: { ...r.signatures.koc }, company: { ...r.signatures.company } },
   };
@@ -67,6 +71,8 @@ export function toValues(f: Form): FormValues {
     brand: f.brand,
     month: f.month,
     taxCode: f.taxCode,
+    birthDate: f.birthDate,
+    contractDate: f.contractDate,
     signatures: f.signatures,
   };
 }
@@ -81,11 +87,14 @@ export const EDIT_LABELS: Record<IssueTarget, string> = {
   brand: "Nhãn hàng",
   month: "Tháng",
   taxCode: "Mã số thuế",
+  birthDate: "Ngày sinh",
+  contractDate: "Ngày hợp đồng",
   signatureKoc: "Ô ký KOC",
   signatureCompany: "Ô ký công ty",
 };
 
 const sameBox = (a: SignatureBox, b: SignatureBox) =>
+  !!a.removed === !!b.removed &&
   a.page === b.page &&
   Math.abs(a.x - b.x) < 0.5 &&
   Math.abs(a.y - b.y) < 0.5 &&
@@ -136,6 +145,8 @@ export function editedTargets(s: Session): IssueTarget[] {
   if (o.brand.trim() !== f.brand.trim()) out.push("brand");
   if (o.month.trim() !== f.month.trim()) out.push("month");
   if (o.taxCode.replace(/\s/g, "") !== f.taxCode.replace(/\s/g, "")) out.push("taxCode");
+  if (o.birthDate.trim() !== f.birthDate.trim()) out.push("birthDate");
+  if (o.contractDate.trim() !== f.contractDate.trim()) out.push("contractDate");
   if (!sameBox(o.signatures.koc, f.signatures.koc)) out.push("signatureKoc");
   if (!sameBox(o.signatures.company, f.signatures.company)) out.push("signatureCompany");
   return out;
@@ -156,6 +167,7 @@ export function boxSide(box: SignatureBox, pageWidth: number): string {
 }
 
 export function boxDescription(s: Session, which: "koc" | "company"): string {
+  if (s.form.signatures[which].removed) return "Đã xóa ô ký này";
   const box = s.form.signatures[which];
   const page = s.result.pages[box.page - 1];
   const parts = [`Trang ${box.page}`];
@@ -185,6 +197,11 @@ function boxCoords(s: Session, which: "koc" | "company"): string {
  * The whole contract as JSON (structure requested by PURE), read from the PDF on the server.
  * Values the user corrected in the app win over what was read. Nothing is invented: unknown = null.
  */
+/** Job title printed under the company signer's name, if the PDF has one. */
+export function companyTitle(s: Session): string | null {
+  return s.result.people?.find((p) => p.role === "company" && p.title)?.title ?? null;
+}
+
 export function contractJson(s: Session): Record<string, unknown> {
   const f = s.form;
   const c = structuredClone(s.result.contract ?? {}) as Record<string, Record<string, unknown>>;
@@ -193,6 +210,9 @@ export function contractJson(s: Session): Record<string, unknown> {
   ctv.email = f.email.trim() || null;
   ctv.cccd = { ...((ctv.cccd as object) ?? {}), so: normalizeCccd(f.cccd) || null };
   ctv.ma_so_thue = f.taxCode.replace(/\s/g, "") || null;
+  ctv.ngay_sinh = f.birthDate.trim() || null;
+  const hd = (c.hop_dong ??= {});
+  hd.ngay_lap = f.contractDate.trim() || null;
   const ky = (c.ky_ket ??= {});
   const kocSigner = f.signatures.koc.signer?.trim();
   if (kocSigner) ky.ben_ctv = toUpperVi(kocSigner);
@@ -215,8 +235,8 @@ export function contractJson(s: Session): Record<string, unknown> {
       so_trang: s.result.pageCount,
       phuong_thuc_ky: "EKYC",
       o_ky: [
-        box(f.signatures.koc, `KOC – Bên ${kocParty}`),
-        box(f.signatures.company, `Công ty – Bên ${kocParty === "A" ? "B" : "A"}`),
+        ...(f.signatures.koc.removed ? [] : [box(f.signatures.koc, `KOC – Bên ${kocParty}`)]),
+        ...(f.signatures.company.removed ? [] : [box(f.signatures.company, `Công ty – Bên ${kocParty === "A" ? "B" : "A"}`)]),
       ],
     },
     ...c,
@@ -239,7 +259,17 @@ export function copyAllText(s: Session): string {
   const boxes = [
     { key: "koc" as const, box: koc, who: `KOC – Bên ${kocParty}` },
     { key: "company" as const, box: company, who: `Công ty – Bên ${companyParty}` },
-  ];
+  ].filter((b) => !b.box.removed);
+  const boxLines = (key: "koc" | "company", b: SignatureBox) =>
+    b.removed
+      ? [`   + Ô ký: (đã xóa – không đặt ô ký)`]
+      : [
+          `   + Người ký tại ô: ${signer(b)}`,
+          `   + Loại chữ ký: ${kindLabel(b)}`,
+          `   + Vị trí ký: ${boxDescription(s, key)}`,
+          `   + Trang ký: ${b.page}`,
+          `   + Tọa độ ô ký: ${boxCoords(s, key)}`,
+        ];
   const section = (kind: "image" | "digital") => {
     const list = boxes.filter((b) => b.box.kind === kind);
     if (!list.length) return [`   + (không có ô nào)`];
@@ -252,24 +282,20 @@ export function copyAllText(s: Session): string {
   return [
     `- Tên tài liệu: ${documentName(f)}`,
     `- Số trang: ${s.result.pageCount}`,
+    `- Ngày hợp đồng: ${f.contractDate.trim() || "(chưa có)"}`,
     `- Người ký 1 (KOC – Bên ${kocParty}):`,
     `   + Họ tên: ${toUpperVi(f.partnerName)}`,
     `   + Họ tên (viết thường): ${toTitleVi(f.partnerName)}`,
     `   + Loại ký: EKYC`,
+    `   + Ngày sinh: ${f.birthDate.trim() || "(không có trong hợp đồng)"}`,
     `   + Email: ${f.email.trim()}`,
     `   + CMT/CCCD/Số hộ chiếu: ${normalizeCccd(f.cccd)}`,
     `   + Mã số thuế: ${f.taxCode.replace(/\s/g, "") || "(không có trong hợp đồng)"}`,
-    `   + Người ký tại ô: ${signer(koc)}`,
-    `   + Loại chữ ký: ${kindLabel(koc)}`,
-    `   + Vị trí ký: ${boxDescription(s, "koc")}`,
-    `   + Trang ký: ${koc.page}`,
-    `   + Tọa độ ô ký: ${boxCoords(s, "koc")}`,
+    ...boxLines("koc", koc),
     `- Người ký 2 (Công ty – Bên ${companyParty}):`,
     `   + Họ tên: ${signer(company)}`,
-    `   + Loại chữ ký: ${kindLabel(company)}`,
-    `   + Vị trí ký: ${boxDescription(s, "company")}`,
-    `   + Trang ký: ${company.page}`,
-    `   + Tọa độ ô ký: ${boxCoords(s, "company")}`,
+    `   + Chức danh: ${companyTitle(s) || "(không ghi)"}`,
+    ...boxLines("company", company).filter((l) => !l.includes("Người ký tại ô")),
     `- Thông tin chữ ký ảnh:`,
     ...section("image"),
     `- Thông tin chữ ký số (con dấu + chữ ký):`,

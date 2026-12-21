@@ -48,9 +48,15 @@ export const signatureBoxSchema = rectSchema.extend({
   signer: z.string().nullable().optional(),
   /** MobiFone eContract field type: "image" = chữ ký ảnh (eKYC), "digital" = chữ ký số (con dấu + chữ ký). */
   kind: z.enum(["image", "digital"]).optional(),
+  /** true = the user deleted this box: not drawn, not exported, not in copy-all/JSON. */
+  removed: z.boolean().optional(),
 });
 export const SIGNATURE_KIND_LABEL = { image: "Chữ ký ảnh", digital: "Chữ ký số (con dấu + chữ ký)" } as const;
 export type SignatureBox = z.infer<typeof signatureBoxSchema>;
+export type BoxKey = "koc" | "company";
+/** The boxes the user kept (not deleted), in order KOC, company. */
+export const activeBoxKeys = (s: { koc: SignatureBox; company: SignatureBox }): BoxKey[] =>
+  (["koc", "company"] as const).filter((k) => !s[k].removed);
 
 /** A person named in the contract (party sections or under a signature anchor). */
 export const personSchema = z.object({
@@ -59,6 +65,8 @@ export const personSchema = z.object({
   role: z.enum(["koc", "company"]).nullable(),
   /** e.g. "Bên B – KOC", "Bên A – đại diện công ty" */
   label: z.string(),
+  /** Job title printed with the name in the signature block, e.g. "Giám đốc". */
+  title: z.string().nullable().optional(),
   /** Email written in this person's party section. */
   email: z.string().nullable().optional(),
   /** Company name for the company party ("CÔNG TY TNHH …"). */
@@ -67,7 +75,16 @@ export const personSchema = z.object({
 });
 export type Person = z.infer<typeof personSchema>;
 
-export const FIELD_KEYS = ["partnerName", "email", "cccd", "taxCode", "brand", "month"] as const;
+export const FIELD_KEYS = [
+  "partnerName",
+  "birthDate",
+  "email",
+  "cccd",
+  "taxCode",
+  "contractDate",
+  "brand",
+  "month",
+] as const;
 export type FieldKey = (typeof FIELD_KEYS)[number];
 
 export const extractResultSchema = z.object({
@@ -93,6 +110,10 @@ export const extractResultSchema = z.object({
     month: fieldSchema,
     /** KOC's tax code (Mã số thuế). Optional in a contract: missing is not an error. */
     taxCode: fieldSchema.default({ value: null, confidence: "missing" }),
+    /** KOC's date of birth, dd/mm/yyyy. */
+    birthDate: fieldSchema.default({ value: null, confidence: "missing" }),
+    /** Contract date ("… lập ngày 12 tháng 11 năm 2026 …"), dd/mm/yyyy. */
+    contractDate: fieldSchema.default({ value: null, confidence: "missing" }),
   }),
   signatures: z.object({ koc: signatureBoxSchema, company: signatureBoxSchema }),
 });
