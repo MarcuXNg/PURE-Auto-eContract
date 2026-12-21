@@ -331,7 +331,11 @@ export function ResultScreen(props: {
             source={result.fields.channelName?.source}
             onShowSource={showSource}
           >
-            <input placeholder="(không bắt buộc)" value={form.channelName} onChange={(e) => set({ channelName: e.target.value })} />
+            <input
+              placeholder="(không bắt buộc)"
+              value={form.channelName}
+              onChange={(e) => set({ channelName: e.target.value })}
+            />
           </FieldRow>
 
           <FieldRow
@@ -343,7 +347,11 @@ export function ResultScreen(props: {
             source={result.fields.channelLink?.source}
             onShowSource={showSource}
           >
-            <input placeholder="https://www.tiktok.com/@…" value={form.channelLink} onChange={(e) => set({ channelLink: e.target.value })} />
+            <input
+              placeholder="https://www.tiktok.com/@…"
+              value={form.channelLink}
+              onChange={(e) => set({ channelLink: e.target.value })}
+            />
             {/^https?:\/\//i.test(form.channelLink.trim()) && (
               <a className="link small" href={form.channelLink.trim()} target="_blank" rel="noopener noreferrer">
                 Mở link ↗
@@ -366,24 +374,6 @@ export function ResultScreen(props: {
               placeholder="(không bắt buộc)"
               value={form.taxCode}
               onChange={(e) => set({ taxCode: e.target.value })}
-            />
-          </FieldRow>
-
-          <FieldRow
-            label="Mã số thuế công ty"
-            status={st("companyTaxCode", "companyTaxCode")}
-            copyValue={form.companyTaxCode.replace(/\s/g, "") || undefined}
-            issues={of("companyTaxCode")}
-            note={note("companyTaxCode", "companyTaxCode")}
-            source={result.fields.companyTaxCode?.source}
-            onShowSource={showSource}
-          >
-            <input
-              className="mono"
-              inputMode="numeric"
-              placeholder="10 số, hoặc 10 số-3 số (chi nhánh)"
-              value={form.companyTaxCode}
-              onChange={(e) => set({ companyTaxCode: e.target.value })}
             />
           </FieldRow>
 
@@ -489,6 +479,25 @@ export function ResultScreen(props: {
                         value={box.signer ?? ""}
                         onChange={(signer) => setBox(which, { ...box, signer })}
                       />
+                      {which === "company" && (
+                        <FieldRow
+                          label="Mã số thuế công ty"
+                          status={st("companyTaxCode", "companyTaxCode")}
+                          copyValue={form.companyTaxCode.replace(/\s/g, "") || undefined}
+                          issues={of("companyTaxCode")}
+                          note={note("companyTaxCode", "companyTaxCode")}
+                          source={result.fields.companyTaxCode?.source}
+                          onShowSource={showSource}
+                        >
+                          <input
+                            className="mono"
+                            inputMode="numeric"
+                            placeholder="10 số, hoặc 10 số-3 số (chi nhánh)"
+                            value={form.companyTaxCode}
+                            onChange={(e) => set({ companyTaxCode: e.target.value })}
+                          />
+                        </FieldRow>
+                      )}
                       <BoxGeometry
                         which={which}
                         box={box}
