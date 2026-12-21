@@ -518,10 +518,16 @@ export function extractFields(
   const kocSig = kocAnchor ? boxUnder(kocAnchor, text) : null;
   const companySig = companyAnchor ? boxUnder(companyAnchor, text) : null;
 
-  // KOC box on the right by default only when nothing is found; otherwise follow the document.
+  // Found boxes follow the document. Otherwise: collaborator on the LEFT, company on the RIGHT (PURE's usual
+  // layout); when only one side was found, the other box goes on the same row, opposite side (to be checked).
+  const mirror = (b: SignatureBox, side: "left" | "right"): SignatureBox => {
+    const pw = text.pages[b.page - 1]!.width;
+    const center = side === "left" ? pw * 0.25 : pw * 0.75;
+    return { ...b, x: Math.max(0, Math.min(pw - b.w, center - b.w / 2)), anchor: null, found: false };
+  };
   const signatures = {
-    koc: kocSig?.box ?? fallbackBox(text, roles.koc === "B" ? "right" : "left"),
-    company: companySig?.box ?? fallbackBox(text, roles.company === "A" ? "left" : "right"),
+    koc: kocSig?.box ?? (companySig ? mirror(companySig.box, "left") : fallbackBox(text, "left")),
+    company: companySig?.box ?? (kocSig ? mirror(kocSig.box, "right") : fallbackBox(text, "right")),
   };
 
   const partnerName = findName(lines, kocSection, roles.sure, kocSig?.name ?? null);
@@ -566,8 +572,9 @@ export function extractFields(
   if (companySig?.name) addPerson(companySig.name.value, roles.company, companySig.name.source);
   const companyRep = people.find((p) => p.role === "company");
   signatures.koc.signer = partnerName.value ?? null;
-  signatures.koc.kind = "image"; // KOC signs with eKYC image signature
-  signatures.company.kind = "digital"; // company: digital signature with seal
+  // Both default to a digital signature (stamp/signature + info); switchable per box in the app.
+  signatures.koc.kind = "digital";
+  signatures.company.kind = "digital";
   signatures.company.signer = companyRep?.name ?? companySig?.name?.value ?? null;
 
   const contract = buildContractData({

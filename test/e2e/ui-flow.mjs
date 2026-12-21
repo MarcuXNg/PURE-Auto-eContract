@@ -138,10 +138,15 @@ for (const w of ["KOC", "Công ty"]) {
 }
 step("boxes can be typed back to the found position");
 
-// Signers come from the names read in the PDF; kind defaults: KOC = image, company = digital
+// Signers come from the names read in the PDF; both boxes default to a digital signature, switchable
 assert.equal(await page.getByLabel("Người ký ô KOC", { exact: true }).inputValue(), "MÁ HỒNG ANH");
 assert.equal(await page.getByLabel("Người ký ô Công ty", { exact: true }).inputValue(), "NGUYỄN VĂN MẪU");
-assert.equal(await page.getByRole("radio", { name: "🖼 Chữ ký ảnh" }).first().getAttribute("aria-checked"), "true");
+const kindRadio = (which, name) => page.getByRole("radiogroup", { name: `Loại chữ ký ô ${which}` }).getByRole("radio", { name });
+for (const w of ["KOC", "Công ty"]) assert.equal(await kindRadio(w, "🔏 Chữ ký số (con dấu + chữ ký)").getAttribute("aria-checked"), "true");
+await kindRadio("KOC", "🖼 Chữ ký ảnh").click();
+assert.equal(await kindRadio("KOC", "🖼 Chữ ký ảnh").getAttribute("aria-checked"), "true");
+await page.locator(".sigbox").first().getByText("Chữ ký ảnh", { exact: true }).waitFor();
+await kindRadio("KOC", "🔏 Chữ ký số (con dấu + chữ ký)").click();
 await page.getByLabel("Người ký ô Công ty", { exact: true }).selectOption("__other__");
 await page.getByLabel("Tên người ký ô Công ty").fill("Trần Văn Kế Toán");
 await page.getByLabel("Người ký ô Công ty", { exact: true }).selectOption("NGUYỄN VĂN MẪU");
@@ -206,17 +211,17 @@ assert.match(all, /^ {3}\+ Mã số thuế: \(không có trong hợp đồng\)$/
 assert.match(all, /^- Người ký 2 \(Công ty – Bên A\):$/m);
 assert.match(all, /^ {3}\+ Họ tên: NGUYỄN VĂN MẪU$/m);
 assert.match(all, /^ {3}\+ Loại chữ ký: Chữ ký số \(con dấu \+ chữ ký\)$/m);
-assert.match(all, /^- Thông tin chữ ký ảnh:\n {3}1\. MÁ HỒNG ANH \(KOC – Bên B\)$/m);
-assert.match(all, /^- Thông tin chữ ký số \(con dấu \+ chữ ký\):\n {3}1\. NGUYỄN VĂN MẪU \(Công ty – Bên A\)$/m);
+assert.match(all, /^- Thông tin chữ ký ảnh:\n {3}\+ \(không có ô nào\)$/m);
+assert.match(all, /^- Thông tin chữ ký số \(con dấu \+ chữ ký\):\n {3}1\. MÁ HỒNG ANH \(KOC – Bên B\)$/m);
+assert.match(all, /^ {3}2\. NGUYỄN VĂN MẪU \(Công ty – Bên A\)$/m);
 const json = JSON.parse(all.slice(all.indexOf("{")));
 assert.equal(json.ben_cong_tac_vien.cccd.so, "001234567899"); // the corrected CCCD, as a string
 assert.equal(json.econtract.ten_tai_lieu, "PURE - HDDV - HONGANH - DOVE T11");
 assert.equal(json.thu_lao.tong_gia_tri, null); // not in this PDF → null, never invented
 step("copy all uses the 'Tên tài liệu / Người ký' format and ends with the contract JSON");
-assert.match(all, /^ {3}\+ Ô “Chữ ký ảnh”: x=\d+, y=\d+, rộng=\d+, cao=\d+$/m);
-assert.match(all, /^ {3}\+ Ô “Thông tin chữ ký ảnh”: /m);
-assert.match(all, /^ {3}\+ Ô “Con dấu\/Chữ ký”: /m);
+assert.match(all, /^ {3}\+ Ô “Con dấu\/Chữ ký”: x=\d+, y=\d+, rộng=\d+, cao=\d+$/m);
 assert.match(all, /^ {3}\+ Ô “Thông tin chữ ký số”: /m);
+assert.deepEqual(json.econtract.o_ky[0].vung.map((v) => v.ten), ["Con dấu/Chữ ký", "Thông tin chữ ký số"]);
 assert.deepEqual(json.econtract.o_ky[1].vung.map((v) => v.ten), ["Con dấu/Chữ ký", "Thông tin chữ ký số"]);
 assert.match(all, /^- Ngày hợp đồng: 05\/11\/2026$/m); // "Ngày 05 tháng 11 năm 2026" in this PDF
 assert.match(all, /^ {3}\+ Ngày sinh: \(không có trong hợp đồng\)$/m);

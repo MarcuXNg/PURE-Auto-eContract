@@ -367,7 +367,7 @@ describe("extractor accuracy on fake fixtures", () => {
       [620, [[110, "NGUYỄN MINH VŨ"], [390, "LÊ VĂN NĂM"]]],
     ]));
     expect(r.signatures.company).toMatchObject({ anchor: "Công ty TNHH PURE Imagination", found: true, kind: "digital" });
-    expect(r.signatures.koc).toMatchObject({ anchor: "Cộng tác viên", found: true, kind: "image" });
+    expect(r.signatures.koc).toMatchObject({ anchor: "Cộng tác viên", found: true, kind: "digital" });
     expect(r.signatures.company.y).toBeGreaterThan(512);
     expect(r.signatures.company.y + r.signatures.company.h).toBeLessThan(620);
   });
@@ -449,7 +449,7 @@ describe("extractor accuracy on fake fixtures", () => {
     const r = await extractContract("x.pdf", read("hop-dong-mau-GIA-8.pdf"));
     expect(r.pageCount).toBe(3);
     expect(r.signatures.company).toMatchObject({ page: 2, found: true, anchor: "Công ty TNHH PURE Imagination", kind: "digital", signer: "NGUYỄN MINH GIẢ" });
-    expect(r.signatures.koc).toMatchObject({ page: 2, found: true, anchor: "Cộng tác viên", kind: "image", signer: "PHẠM THỊ MẪU" });
+    expect(r.signatures.koc).toMatchObject({ page: 2, found: true, anchor: "Cộng tác viên", kind: "digital", signer: "PHẠM THỊ MẪU" });
     for (const b of [r.signatures.company, r.signatures.koc]) {
       expect(b.y).toBeGreaterThan(176); // under "(Ký, …)"
       expect(b.y + b.h).toBeLessThan(290); // above the printed name
@@ -458,6 +458,27 @@ describe("extractor accuracy on fake fixtures", () => {
     expect(r.fields.partnerName).toMatchObject({ value: "PHẠM THỊ MẪU", confidence: "sure" });
     expect(r.fields.contractDate.value).toBe("12/11/2026");
     expect(r.fields.birthDate.value).toBe("09/09/1999");
+  });
+
+  it("defaults: both boxes digital; nothing found → collaborator left, company right", () => {
+    const r = extractFields("x.pdf", textOf(["BÊN A: CÔNG TY TNHH PURE MẪU", "BÊN B (KOC): LÊ VĂN NĂM", "Điều 1. Nội dung."]));
+    expect(r.signatures.koc.kind).toBe("digital");
+    expect(r.signatures.company.kind).toBe("digital");
+    expect(r.signatures.koc.x).toBeLessThan(595 / 2);
+    expect(r.signatures.company.x).toBeGreaterThan(595 / 2);
+  });
+
+  it("only the company block found → collaborator box on the same row, left side, marked to check", () => {
+    const r = extractFields("x.pdf", layout([
+      [60, [[60, "BÊN A: CÔNG TY TNHH PURE MẪU"]]],
+      [80, [[60, "BÊN B (KOC): LÊ VĂN NĂM"]]],
+      [120, [[60, "Điều 1. Nội dung."]]],
+      [500, [[380, "ĐẠI DIỆN BÊN A"]]],
+      [620, [[390, "NGUYỄN MINH VŨ"]]],
+    ]));
+    expect(r.signatures.company).toMatchObject({ found: true, anchor: "ĐẠI DIỆN BÊN A" });
+    expect(r.signatures.koc).toMatchObject({ found: false, page: 1, y: r.signatures.company.y });
+    expect(r.signatures.koc.x + r.signatures.koc.w).toBeLessThan(595 / 2 + 1);
   });
 
   it("scanned PDF: no text → all fields missing, boxes not found, notice shown", async () => {
