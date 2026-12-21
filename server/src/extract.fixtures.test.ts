@@ -113,9 +113,9 @@ describe("extractor accuracy on fake fixtures", () => {
       "Điều 1. Nội dung.",
       "KOC\tĐẠI DIỆN CÔNG TY",
     ]));
-    // The role-titled signature row is used, never the party heading at the top.
-    expect(r.signatures.koc.anchor).toBe("KOC");
-    expect(r.signatures.company.anchor).toBe("ĐẠI DIỆN CÔNG TY");
+    // Never the party heading at the top; the role row has no signing space + name under it, so no anchor either.
+    expect(r.signatures.koc).toMatchObject({ anchor: null, found: false });
+    expect(r.signatures.company).toMatchObject({ anchor: null, found: false });
   });
 
   it("a personal tax code on the KOC side does not hide which party is the company", () => {
@@ -356,6 +356,36 @@ describe("extractor accuracy on fake fixtures", () => {
     expect(r.people.find((p) => p.role === "company")).toMatchObject({ name: "NGUYỄN MINH VŨ", title: "Giám đốc" });
   });
 
+  it("mixed-case 'Công ty … PURE Imagination' / 'Cộng tác viên' signature titles on the last page", () => {
+    const r = extractFields("x.pdf", layout([
+      [60, [[60, "BÊN A: CÔNG TY TNHH PURE IMAGINATION"]]],
+      [80, [[60, "BÊN B: Cộng tác viên"]]],
+      [100, [[60, "Cộng tác viên: LÊ VĂN NĂM"]]],
+      [120, [[60, "Điều 1. Nội dung."]]],
+      [140, [[60, "Công ty có trách nhiệm thanh toán đúng hạn."]]],
+      [500, [[80, "Công ty TNHH PURE Imagination"], [380, "Cộng tác viên"]]],
+      [620, [[110, "NGUYỄN MINH VŨ"], [390, "LÊ VĂN NĂM"]]],
+    ]));
+    expect(r.signatures.company).toMatchObject({ anchor: "Công ty TNHH PURE Imagination", found: true, kind: "digital" });
+    expect(r.signatures.koc).toMatchObject({ anchor: "Cộng tác viên", found: true, kind: "image" });
+    expect(r.signatures.company.y).toBeGreaterThan(512);
+    expect(r.signatures.company.y + r.signatures.company.h).toBeLessThan(620);
+  });
+
+  it("a role word with no signing space and name below is not a signature title", () => {
+    const r = extractFields("x.pdf", layout([
+      [60, [[60, "BÊN A: CÔNG TY TNHH PURE IMAGINATION"]]],
+      [80, [[60, "BÊN B (KOC): LÊ VĂN NĂM"]]],
+      [120, [[60, "Điều 1. Nội dung."]]],
+      [140, [[60, "CÔNG TY TNHH PURE IMAGINATION"]]],
+      [156, [[60, "Cam kết thực hiện đúng các điều khoản trên."]]],
+      [172, [[60, "CỘNG TÁC VIÊN"]]],
+      [188, [[60, "Có trách nhiệm bảo mật thông tin."]]],
+    ]));
+    expect(r.signatures.company.found).toBe(false);
+    expect(r.signatures.koc.found).toBe(false);
+  });
+
   it("company letterhead in the page footer is not a signature title", () => {
     const r = extractFields("x.pdf", layout([
       [60, [[60, "BÊN A: CÔNG TY TNHH PURE MẪU"]]],
@@ -413,6 +443,21 @@ describe("extractor accuracy on fake fixtures", () => {
     const r = extractFields("x.pdf", { ...t, pages: [...t.pages, { width: 595, height: 842, lines: [] }, caption] });
     expect(r.signatures.koc).toMatchObject({ page: 1, found: false });
     expect(r.signatures.company.page).toBe(1);
+  });
+
+  it("GIA-8: role-titled signature blocks on the page before an ID scan; first-page headings ignored", async () => {
+    const r = await extractContract("x.pdf", read("hop-dong-mau-GIA-8.pdf"));
+    expect(r.pageCount).toBe(3);
+    expect(r.signatures.company).toMatchObject({ page: 2, found: true, anchor: "Công ty TNHH PURE Imagination", kind: "digital", signer: "NGUYỄN MINH GIẢ" });
+    expect(r.signatures.koc).toMatchObject({ page: 2, found: true, anchor: "Cộng tác viên", kind: "image", signer: "PHẠM THỊ MẪU" });
+    for (const b of [r.signatures.company, r.signatures.koc]) {
+      expect(b.y).toBeGreaterThan(176); // under "(Ký, …)"
+      expect(b.y + b.h).toBeLessThan(290); // above the printed name
+    }
+    expect(r.people.find((p) => p.role === "company")?.title).toBe("Giám đốc");
+    expect(r.fields.partnerName).toMatchObject({ value: "PHẠM THỊ MẪU", confidence: "sure" });
+    expect(r.fields.contractDate.value).toBe("12/11/2026");
+    expect(r.fields.birthDate.value).toBe("09/09/1999");
   });
 
   it("scanned PDF: no text → all fields missing, boxes not found, notice shown", async () => {

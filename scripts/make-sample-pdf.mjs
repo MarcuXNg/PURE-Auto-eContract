@@ -231,3 +231,35 @@ await make("hop-dong-mau-GIA-7.pdf", [
   ],
   [["PHỤ LỤC: ẢNH CĂN CƯỚC CÔNG DÂN", 170, 80, 13, true]],
 ]);
+
+// Signature blocks titled by role ("CÔNG TY TNHH PURE IMAGINATION" / "Cộng tác viên") instead of
+// "ĐẠI DIỆN BÊN A/B"; the same words are also in the party headings on page 1; the last page is
+// an ID-card scan (image only). Fake data.
+await make("hop-dong-mau-GIA-8.pdf", [
+  [
+    ["HỢP ĐỒNG CỘNG TÁC", 230, 80, 14, true],
+    ["Hôm nay, ngày 12 tháng 11 năm 2026, tại Hà Nội, chúng tôi gồm:", 60, 120, 11],
+    ["BÊN A: CÔNG TY TNHH PURE IMAGINATION", 60, 144, 11, true],
+    ["Người đại diện: Ông Nguyễn Minh Giả", 60, 160, 11], ["Chức vụ: Giám đốc", 360, 160, 11],
+    ["BÊN B: CỘNG TÁC VIÊN", 60, 184, 11, true],
+    ["Cộng tác viên: PHẠM THỊ MẪU", 60, 200, 11],
+    ["Ngày sinh: 09/09/1999", 60, 216, 11],
+    ["Số CCCD: 001199009988", 60, 232, 11],
+    ["Email: pham.mau@gmail.com", 60, 248, 11],
+    ["ĐIỀU 1. ĐỐI TƯỢNG HỢP ĐỒNG", 60, 276, 11, true],
+    ["Nhãn hàng/dự án: DOVE T11", 60, 292, 11],
+    ["Công ty có trách nhiệm thanh toán đúng hạn cho Cộng tác viên.", 60, 308, 11],
+  ],
+  [
+    ["ĐIỀU 2. HIỆU LỰC", 60, 70, 11, true],
+    ["Hợp đồng có hiệu lực kể từ ngày ký.", 60, 86, 11],
+    ["Công ty TNHH PURE Imagination", 70, 160, 12, true],
+    ["Cộng tác viên", 405, 160, 12, true],
+    ["(Ký, đóng dấu)", 110, 176, 10],
+    ["(Ký, ghi rõ họ tên)", 395, 176, 10],
+    ["NGUYỄN MINH GIẢ", 100, 300, 12, true],
+    ["PHẠM THỊ MẪU", 400, 300, 12, true],
+    ["Giám đốc", 125, 316, 11],
+  ],
+  "SCAN",
+]);

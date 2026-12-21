@@ -371,8 +371,8 @@ interface Anchor {
 const STRONG_ANCHOR = /^ĐẠI\s*DIỆN\s*BÊN\s*([AB])(?![\p{L}])/u;
 const WEAK_ANCHOR = /^BÊN\s*([AB])\s*(?:\([^)]*\))?$/u;
 /** Signature block titled by role instead of party letter (only after the contract body). */
-const KOC_ANCHOR = /^(?:ĐẠI\s*DIỆN\s*)?(?:BÊN\s*)?(?:CỘNG\s*TÁC\s*VIÊN|CTV|KOC)(?:\s*\([^)]*\))?$/u;
-const COMPANY_ANCHOR = /^(?:ĐẠI\s*DIỆN\s*)?(?:BÊN\s*)?(?:QUÝ\s*)?CÔNG\s*TY(?![\p{L}])/u;
+const KOC_ANCHOR = /^(?:ĐẠI\s*DIỆN\s*)?(?:BÊN\s*)?(?:CỘNG\s*TÁC\s*VIÊN|CTV|KOC)(?:\s*\([^)]*\))?$/iu;
+const COMPANY_ANCHOR = /^(?:ĐẠI\s*DIỆN\s*)?(?:BÊN\s*)?(?:QUÝ\s*)?CÔNG\s*TY(?![\p{L}])[^:：;.,]*$/iu;
 
 /**
  * Signature anchors on the LAST page that has any. "ĐẠI DIỆN BÊN A/B" is always accepted; a bare "BÊN A" only
@@ -388,12 +388,21 @@ function findAnchors(text: PdfText, afterBody: (line: Line) => boolean, roles: R
       if (BODY_START.test(line.text)) continue;
       for (const seg of line.segments) {
         const t = seg.text.trim();
-        if (t.length > 90 || t !== t.toUpperCase()) continue;
-        const m = t.length <= 40 ? (t.match(STRONG_ANCHOR) ?? (afterBody(line) ? t.match(WEAK_ANCHOR) : null)) : null;
-        if (m) anchors.push({ party: m[1] as Party, line, seg, byRole: false });
-        else if (!afterBody(line) || inMargin(seg)) continue;
-        else if (t.length <= 40 && KOC_ANCHOR.test(t)) anchors.push({ party: roles.koc, line, seg, byRole: true });
-        else if (COMPANY_ANCHOR.test(t)) anchors.push({ party: roles.company, line, seg, byRole: true });
+        if (t.length > 90) continue;
+        const upper = t === t.toUpperCase();
+        const m = upper && t.length <= 40 ? (t.match(STRONG_ANCHOR) ?? (afterBody(line) ? t.match(WEAK_ANCHOR) : null)) : null;
+        if (m) {
+          anchors.push({ party: m[1] as Party, line, seg, byRole: false });
+          continue;
+        }
+        if (!afterBody(line) || inMargin(seg)) continue;
+        // A role title ("CỘNG TÁC VIÊN", "Công ty TNHH PURE Imagination") counts only when it heads a signature
+        // block: blank signing space below it, then a person's name.
+        const party = t.length <= 40 && KOC_ANCHOR.test(t) ? roles.koc : COMPANY_ANCHOR.test(t) ? roles.company : null;
+        if (!party) continue;
+        const a: Anchor = { party, line, seg, byRole: true };
+        const under = boxUnder(a, text);
+        if (under.name && under.gap >= 24) anchors.push(a);
       }
     }
     // "ĐẠI DIỆN BÊN A/B" wins over a role title ("CỘNG TÁC VIÊN", "CÔNG TY …") for the same party.
@@ -410,7 +419,7 @@ function findAnchors(text: PdfText, afterBody: (line: Line) => boolean, roles: R
 function boxUnder(
   a: Anchor,
   text: PdfText,
-): { box: SignatureBox; name: { value: string; source: Source } | null; title: string | null } {
+): { box: SignatureBox; name: { value: string; source: Source } | null; title: string | null; gap: number } {
   const page = text.pages[a.line.page - 1]!;
   const center = a.seg.x + a.seg.w / 2;
   const w = Math.min(page.width * 0.32, 200);
@@ -461,6 +470,8 @@ function boxUnder(
     box: { page: a.line.page, x, y, w, h, anchor: a.seg.text.trim(), found: true },
     name: name && nameItem ? { value: name, source: sourceOf(nameItem.line, nameItem.seg) } : null,
     title,
+    /** height of the blank signing space found (0 when there is no text below it) */
+    gap: best.next ? best.gap : 0,
   };
 }
 
