@@ -165,6 +165,8 @@ describe("extractor accuracy on fake fixtures", () => {
     expect(r.fields.month.value).toBe("1");
     expect(r.fields.taxCode).toMatchObject({ value: "001301002233", confidence: "sure" }); // KOC's, not the company's
     expect(r.fields.companyTaxCode).toMatchObject({ value: "0100000001", confidence: "sure" });
+    expect(r.fields.channelLink).toMatchObject({ value: "https://www.tiktok.com/@kenhmaugia", confidence: "sure" });
+    expect(r.fields.channelName).toMatchObject({ value: "Kênh Mẫu Giả", confidence: "sure" });
     expect(r.contract).toEqual({
       hop_dong: {
         loai: "Hợp đồng cộng tác viên",
@@ -206,6 +208,7 @@ describe("extractor accuracy on fake fixtures", () => {
           "Cấp quyền cho nhãn hàng sử dụng hình ảnh theo thời gian và yêu cầu PURE MẪU thông báo (nếu có)",
         ],
         so_luong_video: 1,
+        lien_ket: ["https://www.tiktok.com/@kenhmaugia"],
         kenh_dang: { nen_tang: "TikTok", ten_kenh: "Kênh Mẫu Giả", url: "https://www.tiktok.com/@kenhmaugia", chu_so_huu: "CTV" },
       },
       thu_lao: {
@@ -459,6 +462,11 @@ describe("extractor accuracy on fake fixtures", () => {
     expect(r.fields.partnerName).toMatchObject({ value: "PHẠM THỊ MẪU", confidence: "sure" });
     expect(r.fields.contractDate.value).toBe("12/11/2026");
     expect(r.fields.birthDate.value).toBe("09/09/1999");
+    // brand written in a sentence; channel link only attached as a hyperlink (no URL printed)
+    expect(r.fields.brand).toMatchObject({ value: "DOVE", confidence: "sure" });
+    expect(r.fields.channelLink).toMatchObject({ value: "https://www.tiktok.com/@phamthimau.gia", confidence: "sure" });
+    expect(r.fields.channelLink.source?.page).toBe(1);
+    expect(r.fields.channelName).toMatchObject({ value: "@phamthimau.gia", confidence: "check" });
   });
 
   it("defaults: both boxes digital; nothing found → collaborator left, company right", () => {
@@ -530,6 +538,26 @@ describe("extractor accuracy on fake fixtures", () => {
     expect(extractFields("PURE - HDDV - HONGANH - AXE T11.pdf", textOf(lines)).fields.nameAscii).toMatchObject({ value: "HONGANH", confidence: "sure" });
     expect(extractFields("PURE - HDDV - ANHMA - AXE T11.pdf", textOf(lines)).fields.nameAscii).toMatchObject({ value: "ANHMA", confidence: "check" });
     expect(extractFields("hop-dong.pdf", textOf(lines)).fields.nameAscii.value).toBeNull();
+  });
+
+  it("brand in a sentence vs the file name; label wins; file name is the fallback", () => {
+    const body = (l: string) => ["BÊN A: CÔNG TY TNHH PURE MẪU", "BÊN B (KOC): LÊ VĂN NĂM", "Điều 1. Nội dung.", l];
+    const r1 = extractFields("x.pdf", textOf(body("CTV quảng bá sản phẩm cho nhãn hàng SUNSILK trên TikTok.")));
+    expect(r1.fields.brand).toMatchObject({ value: "SUNSILK", confidence: "sure" });
+    const r2 = extractFields("PURE - HDDV - NAM - AXE T11.pdf", textOf(body("CTV quảng bá cho nhãn hàng SUNSILK.")));
+    expect(r2.fields.brand).toMatchObject({ value: "SUNSILK", confidence: "check" });
+    const r3 = extractFields("PURE - HDDV - NAM - AXE T11.pdf", textOf(body("CTV quảng bá cho nhãn hàng của đối tác.")));
+    expect(r3.fields.brand).toMatchObject({ value: "AXE", confidence: "check" });
+  });
+
+  it("channel link: a social link wins over other links; a non-social link alone is 'check'", () => {
+    const body = (l: string[]) => ["BÊN A: CÔNG TY TNHH PURE MẪU", "Website: https://pure.vn", "BÊN B (KOC): LÊ VĂN NĂM", "Điều 1. Nội dung.", ...l];
+    const r = extractFields("x.pdf", textOf(body(["Kênh đăng: www.youtube.com/@namreview."])));
+    expect(r.fields.channelLink).toMatchObject({ value: "https://www.youtube.com/@namreview", confidence: "sure" });
+    expect(r.fields.channelName.value).toBe("@namreview");
+    expect(r.contract.doi_tuong_hop_dong).toMatchObject({ lien_ket: ["https://pure.vn", "https://www.youtube.com/@namreview"] });
+    const r2 = extractFields("x.pdf", textOf(body([])));
+    expect(r2.fields.channelLink).toMatchObject({ value: "https://pure.vn", confidence: "check" });
   });
 
   it("scanned PDF: no text → all fields missing, boxes not found, notice shown", async () => {

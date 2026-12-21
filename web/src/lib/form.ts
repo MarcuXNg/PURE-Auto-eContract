@@ -25,6 +25,8 @@ export interface Form {
   month: string;
   taxCode: string;
   companyTaxCode: string;
+  channelLink: string;
+  channelName: string;
   birthDate: string;
   contractDate: string;
   /** null = derived automatically from partnerName. */
@@ -53,6 +55,8 @@ export function initialForm(r: ExtractResult): Form {
     month: v("month"),
     taxCode: r.fields.taxCode?.value ?? "",
     companyTaxCode: r.fields.companyTaxCode?.value ?? "",
+    channelLink: r.fields.channelLink?.value ?? "",
+    channelName: r.fields.channelName?.value ?? "",
     birthDate: r.fields.birthDate?.value ?? "",
     contractDate: r.fields.contractDate?.value ?? "",
     nameAsciiOverride: r.fields.nameAscii?.value ?? null, // from the file name when it has one
@@ -82,6 +86,8 @@ export function toValues(f: Form): FormValues {
     month: f.month,
     taxCode: f.taxCode,
     companyTaxCode: f.companyTaxCode,
+    channelLink: f.channelLink,
+    channelName: f.channelName,
     birthDate: f.birthDate,
     contractDate: f.contractDate,
     signatures: f.signatures,
@@ -99,6 +105,8 @@ export const EDIT_LABELS: Record<IssueTarget, string> = {
   month: "Tháng",
   taxCode: "Mã số thuế cộng tác viên",
   companyTaxCode: "Mã số thuế công ty",
+  channelLink: "Link kênh",
+  channelName: "Tên kênh",
   birthDate: "Ngày sinh",
   contractDate: "Ngày hợp đồng",
   signatureKoc: "Ô ký KOC",
@@ -164,6 +172,8 @@ export function editedTargets(s: Session): IssueTarget[] {
   if (o.month.trim() !== f.month.trim()) out.push("month");
   if (o.taxCode.replace(/\s/g, "") !== f.taxCode.replace(/\s/g, "")) out.push("taxCode");
   if (o.companyTaxCode.replace(/\s/g, "") !== f.companyTaxCode.replace(/\s/g, "")) out.push("companyTaxCode");
+  if (o.channelLink.trim() !== f.channelLink.trim()) out.push("channelLink");
+  if (o.channelName.trim() !== f.channelName.trim()) out.push("channelName");
   if (o.birthDate.trim() !== f.birthDate.trim()) out.push("birthDate");
   if (o.contractDate.trim() !== f.contractDate.trim()) out.push("contractDate");
   if (!sameBox(o.signatures.koc, f.signatures.koc)) out.push("signatureKoc");
@@ -243,6 +253,9 @@ export function contractJson(s: Session): Record<string, unknown> {
   ctv.ma_so_thue = f.taxCode.replace(/\s/g, "") || null;
   const cty = (c.ben_cong_ty ??= {});
   cty.ma_so_thue = f.companyTaxCode.replace(/\s/g, "") || null;
+  const dt = (c.doi_tuong_hop_dong ??= {});
+  const kenh = ((dt.kenh_dang as Record<string, unknown> | undefined) ?? {}) as Record<string, unknown>;
+  dt.kenh_dang = { ...kenh, ten_kenh: f.channelName.trim() || null, url: f.channelLink.trim() || null };
   ctv.ngay_sinh = f.birthDate.trim() || null;
   const hd = (c.hop_dong ??= {});
   hd.ngay_lap = f.contractDate.trim() || null;
@@ -347,6 +360,8 @@ export function copyAllText(s: Session): string {
     `   + Ngày sinh: ${f.birthDate.trim() || "(không có trong hợp đồng)"}`,
     `   + Email: ${f.email.trim()}`,
     `   + CMT/CCCD/Số hộ chiếu: ${normalizeCccd(f.cccd)}`,
+    `   + Tên kênh: ${f.channelName.trim() || "(không có trong hợp đồng)"}`,
+    `   + Link kênh: ${f.channelLink.trim() || "(không có trong hợp đồng)"}`,
     `   + Mã số thuế: ${f.taxCode.replace(/\s/g, "") || "(không có trong hợp đồng)"}`,
     ...boxLines("koc", koc),
     `- Người ký 2 (Công ty – Bên ${companyParty}):`,

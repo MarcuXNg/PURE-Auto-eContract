@@ -25,8 +25,20 @@ export interface Line {
   segments: Segment[];
 }
 
+export interface PdfLink {
+  page: number;
+  url: string;
+  /** viewport rectangle (top-left origin), points */
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
 export interface PdfText {
   pages: { width: number; height: number; lines: Line[] }[];
+  /** Hyperlinks attached to the pages (link annotations), in page order. */
+  links?: PdfLink[];
   /** Non-space characters in the whole document (0 for a scanned PDF without text layer). */
   charCount: number;
 }
@@ -56,6 +68,7 @@ export async function readPdfText(buf: Uint8Array): Promise<PdfText> {
   }).promise;
   try {
     const pages: PdfText["pages"] = [];
+    const links: PdfLink[] = [];
     let charCount = 0;
     for (let n = 1; n <= doc.numPages; n++) {
       const page = await doc.getPage(n);
@@ -73,9 +86,17 @@ export async function readPdfText(buf: Uint8Array): Promise<PdfText> {
         charCount += str.replace(/\s/g, "").length;
       }
       pages.push({ width: vp.width, height: vp.height, lines: groupLines(items, n) });
+      for (const a of await page.getAnnotations({ intent: "display" })) {
+        const url = typeof a.url === "string" ? a.url : null;
+        if (a.subtype !== "Link" || !url || !/^https?:\/\//i.test(url)) continue;
+        const [x1, y1, x2, y2] = a.rect as number[];
+        const [ax, ay] = vp.convertToViewportPoint(x1!, y2!) as [number, number];
+        const [bx, by] = vp.convertToViewportPoint(x2!, y1!) as [number, number];
+        links.push({ page: n, url, x: Math.min(ax, bx), y: Math.min(ay, by), w: Math.abs(bx - ax), h: Math.abs(by - ay) });
+      }
       page.cleanup();
     }
-    return { pages, charCount };
+    return { pages, links, charCount };
   } finally {
     await doc.destroy();
   }

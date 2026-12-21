@@ -369,6 +369,69 @@ function findNameAscii(fileName: string, partnerName: string | null): Field {
     : { value: fromFile, confidence: "check", note: `Lấy từ tên file PDF${derived ? ` (theo tên đối tác sẽ là ${derived})` : ""} – soát lại` };
 }
 
+/** Social / video platforms a KOC channel can be on. */
+const CHANNEL_HOST = /(?:^|\.)(?:tiktok\.com|youtube\.com|youtu\.be|facebook\.com|fb\.com|instagram\.com|threads\.net|x\.com|twitter\.com|shopee\.vn|lazada\.vn)$/i;
+const URL_IN_TEXT = /\b(?:https?:\/\/|www\.)[^\s,;()"“”<>]+|\b(?:tiktok\.com|youtube\.com|facebook\.com|instagram\.com)\/[^\s,;()"“”<>]+/gi;
+
+function normalizeUrl(raw: string): string | null {
+  const u = raw.replace(/[.。]+$/, "");
+  try {
+    const url = new URL(/^https?:\/\//i.test(u) ? u : `https://${u}`);
+    return /^https?:$/.test(url.protocol) ? url.toString().replace(/\/$/, "") : null;
+  } catch {
+    return null;
+  }
+}
+const isChannelUrl = (u: string) => {
+  try {
+    return CHANNEL_HOST.test(new URL(u).hostname);
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * Channel link: a URL written in the contract ("Link kênh: https://www.tiktok.com/@…") or a hyperlink attached to
+ * the PDF. A labelled link or a social-platform link wins; other links are a fallback to check.
+ */
+function findChannelLink(text: PdfText): Field & { all: string[] } {
+  type Hit = { url: string; labelled: boolean; source: Source };
+  const hits: Hit[] = [];
+  for (const line of text.pages.flatMap((p) => p.lines)) {
+    for (const seg of line.segments) {
+      for (const m of seg.text.matchAll(URL_IN_TEXT)) {
+        const url = normalizeUrl(m[0]);
+        if (!url) continue;
+        const before = seg.text.slice(0, m.index ?? 0);
+        hits.push({ url, labelled: /(?:Link|Đường\s*dẫn|URL|Kênh)[^:：]{0,20}[:：]?\s*$/iu.test(before), source: sourceOf(line, seg) });
+      }
+    }
+  }
+  for (const l of text.links ?? []) {
+    const url = normalizeUrl(l.url);
+    if (url) hits.push({ url, labelled: false, source: { page: l.page, bbox: { x: l.x, y: l.y, w: l.w, h: l.h }, line: `Link gắn trong PDF: ${url}` } });
+  }
+  const all = [...new Set(hits.map((h) => h.url))];
+  const best = hits.find((h) => isChannelUrl(h.url) && h.labelled) ?? hits.find((h) => isChannelUrl(h.url)) ?? hits.find((h) => h.labelled);
+  if (best) return { value: best.url, confidence: "sure", source: best.source, all };
+  if (hits[0]) return { value: hits[0].url, confidence: "check", note: "Link này không phải link kênh mạng xã hội quen thuộc – soát lại", source: hits[0].source, all };
+  return { value: null, confidence: "missing", note: "Không thấy link kênh trong hợp đồng", all };
+}
+
+/** Channel name: "Tên kênh: …"; otherwise the @handle in the channel link (to check). */
+function findChannelName(lines: Line[], link: Field): Field {
+  for (const line of lines) {
+    for (const seg of line.segments) {
+      const m = seg.text.match(/Tên\s*(?:kênh|tài\s*khoản|channel)\s*[:：]\s*(.+)$/iu);
+      const v = m?.[1]?.trim().replace(/[;,.]+$/, "");
+      if (v && !/^https?:/i.test(v)) return { value: v, confidence: "sure", source: sourceOf(line, seg) };
+    }
+  }
+  const handle = link.value?.match(/\/(@[\w.\-]+)/)?.[1];
+  if (handle) return { value: handle, confidence: "check", note: "Lấy từ link kênh – soát lại tên kênh", source: link.source };
+  return { value: null, confidence: "missing", note: "Không thấy tên kênh trong hợp đồng" };
+}
+
 function findBrand(lines: Line[], fileName: string): Field {
   for (const re of BRAND_LABELS) {
     for (const line of lines) {
@@ -379,6 +442,15 @@ function findBrand(lines: Line[], fileName: string): Field {
     }
   }
   const fromName = parseFileName(fileName).brand;
+  // "… quảng bá sản phẩm cho nhãn hàng DOVE MEN trên …": the brand written in a sentence (in capitals).
+  for (const line of lines) {
+    const m = line.text.match(/nhãn\s*hàng\s+([A-ZĐ0-9][A-ZĐ0-9&'+.\-]*(?:\s+[A-ZĐ0-9][A-ZĐ0-9&'+.\-]*){0,2})(?![\p{Ll}])/u);
+    const v = m ? normalizeBrand(m[1]!.replace(/[.\-]+$/, "").replace(/\s+T\d{1,2}$/, "")) : "";
+    if (!v || /^(?:CỦA|CHO|VÀ)$/.test(v)) continue;
+    return fromName && fromName !== v
+      ? { value: v, confidence: "check", note: `Đọc trong hợp đồng; tên file ghi ${fromName} – soát lại`, source: sourceOf(line) }
+      : { value: v, confidence: "sure", source: sourceOf(line) };
+  }
   if (fromName) return { value: fromName, confidence: "check", note: "Lấy từ tên file PDF – soát lại" };
   return { value: null, confidence: "missing", note: "Không tìm thấy nhãn hàng – gõ tay" };
 }
@@ -584,6 +656,7 @@ export function extractFields(
   const birthDate = findBirthDate(kocSection, lines, roles.sure);
   const companyTaxCode = findCompanyTaxCode(sections.find((x) => x.party === roles.company), roles.sure);
   const taxCode = findTaxCode(kocSection, roles.sure, companyTaxCode.value);
+  const { all: allLinks, ...channelLink } = findChannelLink(text);
 
   // Everyone we can name: party sections first, then names printed under the signature anchors.
   const people: Person[] = [];
@@ -636,6 +709,8 @@ export function extractFields(
     birthDate: birthDate.value,
     taxCode: taxCode.value,
     companyTaxCode: companyTaxCode.value,
+    channelLink: channelLink.value,
+    links: allLinks,
     email: findEmail(lines, sections, roles).value,
     cccd: findCccd(lines, sections, roles).value,
     companyName: people.find((p) => p.role === "company")?.organization ?? organization(roles.company),
@@ -659,6 +734,8 @@ export function extractFields(
       taxCode,
       companyTaxCode,
       nameAscii: findNameAscii(fileName, partnerName.value),
+      channelLink,
+      channelName: findChannelName(lines, channelLink),
     },
     signatures,
     notice: roles.sure ? undefined : "Không xác định chắc bên nào là KOC (Bên A hay Bên B) – app tạm coi Bên B là KOC. Soát kỹ.",

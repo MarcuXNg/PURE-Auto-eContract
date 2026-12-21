@@ -18,6 +18,9 @@ export interface ContractContext {
   birthDate: string | null;
   taxCode: string | null;
   companyTaxCode: string | null;
+  channelLink: string | null;
+  /** every link found in the text and attached to the PDF */
+  links: string[];
   email: string | null;
   cccd: string | null;
   companyName: string | null;
@@ -181,10 +184,11 @@ export function buildContractData(c: ContractContext): ContractData {
       thoi_gian_thuc_hien: labelValue(c.lines, /Thời\s*gian\s*thực\s*hiện/)?.value ?? null,
       cong_viec: bulletsAfter(c.lines, /Công\s*việc|Nội\s*dung\s*công\s*việc|Phạm\s*vi\s*công\s*việc/),
       so_luong_video: videos ? Number(videos[1]) : null,
+      lien_ket: c.links,
       kenh_dang: {
         nen_tang: platform,
         ten_kenh: labelValue(c.lines, /Tên\s*kênh/)?.value ?? null,
-        url,
+        url: c.channelLink ?? url,
         chu_so_huu: owner,
       },
     },

@@ -318,6 +318,35 @@ export function ResultScreen(props: {
           </FieldRow>
 
           <FieldRow
+            label="Tên kênh"
+            status={st("channelName", "channelName")}
+            copyValue={form.channelName.trim() || undefined}
+            issues={of("channelName")}
+            note={note("channelName", "channelName")}
+            source={result.fields.channelName?.source}
+            onShowSource={showSource}
+          >
+            <input placeholder="(không bắt buộc)" value={form.channelName} onChange={(e) => set({ channelName: e.target.value })} />
+          </FieldRow>
+
+          <FieldRow
+            label="Link kênh"
+            status={st("channelLink", "channelLink")}
+            copyValue={form.channelLink.trim() || undefined}
+            issues={of("channelLink")}
+            note={note("channelLink", "channelLink")}
+            source={result.fields.channelLink?.source}
+            onShowSource={showSource}
+          >
+            <input placeholder="https://www.tiktok.com/@…" value={form.channelLink} onChange={(e) => set({ channelLink: e.target.value })} />
+            {/^https?:\/\//i.test(form.channelLink.trim()) && (
+              <a className="link small" href={form.channelLink.trim()} target="_blank" rel="noopener noreferrer">
+                Mở link ↗
+              </a>
+            )}
+          </FieldRow>
+
+          <FieldRow
             label="Mã số thuế cộng tác viên"
             status={st("taxCode", "taxCode")}
             copyValue={form.taxCode.replace(/\s/g, "") || undefined}

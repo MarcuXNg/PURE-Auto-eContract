@@ -110,6 +110,8 @@ export const FIELD_KEYS = [
   "taxCode",
   "companyTaxCode",
   "contractDate",
+  "channelLink",
+  "channelName",
   "brand",
   "month",
 ] as const;
@@ -142,6 +144,10 @@ export const extractResultSchema = z.object({
     companyTaxCode: fieldSchema.default({ value: null, confidence: "missing" }),
     /** Name without accents from the uploaded file name ("PURE - HDDV - HONGANH - AXE T11.pdf"); null = build from the name. */
     nameAscii: fieldSchema.default({ value: null, confidence: "missing" }),
+    /** Collaborator's channel link (TikTok, YouTube, …) written in the contract or attached as a hyperlink. */
+    channelLink: fieldSchema.default({ value: null, confidence: "missing" }),
+    /** Channel name ("Tên kênh: …"), or the @handle from the link. */
+    channelName: fieldSchema.default({ value: null, confidence: "missing" }),
     /** KOC's date of birth, dd/mm/yyyy. */
     birthDate: fieldSchema.default({ value: null, confidence: "missing" }),
     /** Contract date ("… lập ngày 12 tháng 11 năm 2026 …"), dd/mm/yyyy. */

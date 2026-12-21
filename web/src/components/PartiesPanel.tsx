@@ -23,6 +23,8 @@ export function PartiesPanel({ session }: { session: Session }) {
         ["Ngày sinh", form.birthDate.trim()],
         ["Email", form.email.trim()],
         ["Mã số thuế", form.taxCode.replace(/\s/g, "")],
+        ["Tên kênh", form.channelName.trim()],
+        ["Link kênh", form.channelLink.trim()],
       ],
     },
     {

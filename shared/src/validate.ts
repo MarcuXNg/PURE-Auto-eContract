@@ -12,6 +12,8 @@ export type IssueTarget =
   | "month"
   | "taxCode"
   | "companyTaxCode"
+  | "channelLink"
+  | "channelName"
   | "birthDate"
   | "contractDate"
   | "signatureKoc"
@@ -34,6 +36,10 @@ export interface FormValues {
   taxCode?: string;
   /** Company tax code; optional. */
   companyTaxCode?: string;
+  /** Channel link; optional. */
+  channelLink?: string;
+  /** Channel name; optional. */
+  channelName?: string;
   /** dd/mm/yyyy; optional. */
   birthDate?: string;
   /** dd/mm/yyyy. */
@@ -88,6 +94,9 @@ export function validateForm(v: FormValues, pages: PageSize[]): Issue[] {
   const ctax = (v.companyTaxCode ?? "").replace(/\s/g, "");
   if (ctax && !/^\d{10}(?:-\d{3})?$/.test(ctax)) warn("companyTaxCode", "Mã số thuế công ty thường có 10 số (hoặc 10 số-3 số với chi nhánh) – soát lại");
   if (tax && ctax && tax === ctax) warn("taxCode", "Mã số thuế cộng tác viên đang trùng mã số thuế công ty – có thể lấy nhầm");
+
+  const link = (v.channelLink ?? "").trim();
+  if (link && !/^https?:\/\/[^\s]+\.[^\s]+$/i.test(link)) warn("channelLink", "Link kênh nên bắt đầu bằng https:// – soát lại");
 
   const birth = (v.birthDate ?? "").trim();
   if (birth && !isValidDmy(birth)) warn("birthDate", "Ngày sinh nên có dạng ngày/tháng/năm, ví dụ 18/01/2000");

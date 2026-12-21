@@ -171,6 +171,8 @@ export function ReviewScreen(props: {
             target="cccd"
             old={session.readCccd ? `${maskCccd(session.readCccd)} (${normalizeCccd(session.readCccd).length} số)` : ""}
           />
+          <Row label="Tên kênh" value={form.channelName.trim()} display={form.channelName.trim() || "(không có)"} target="channelName" old={original.channelName} />
+          <Row label="Link kênh" value={form.channelLink.trim()} display={form.channelLink.trim() || "(không có)"} target="channelLink" old={original.channelLink} />
           <Row
             label="Mã số thuế cộng tác viên"
             value={form.taxCode.replace(/\s/g, "")}

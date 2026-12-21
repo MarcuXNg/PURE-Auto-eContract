@@ -249,6 +249,8 @@ await make("hop-dong-mau-GIA-8.pdf", [
     ["ĐIỀU 1. ĐỐI TƯỢNG HỢP ĐỒNG", 60, 276, 11, true],
     ["Nhãn hàng/dự án: DOVE T11", 60, 292, 11],
     ["Công ty có trách nhiệm thanh toán đúng hạn cho Cộng tác viên.", 60, 308, 11],
+    ["Nội dung: quảng bá sản phẩm cho nhãn hàng DOVE trên kênh TikTok của CTV.", 60, 324, 11],
+    ["Kênh TikTok của CTV (bấm để mở)", 60, 340, 11],
   ],
   [
     ["ĐIỀU 2. HIỆU LỰC", 60, 70, 11, true],
@@ -263,3 +265,22 @@ await make("hop-dong-mau-GIA-8.pdf", [
   ],
   "SCAN",
 ]);
+
+// GIA-8: the channel link is only a hyperlink on the text "Kênh TikTok của CTV" (no URL printed).
+{
+  const { PDFName, PDFString } = await import("pdf-lib");
+  const doc = await PDFDocument.load(fs.readFileSync("test/fixtures/hop-dong-mau-GIA-8.pdf"));
+  const page = doc.getPage(0);
+  const link = doc.context.register(
+    doc.context.obj({
+      Type: "Annot",
+      Subtype: "Link",
+      Rect: [60, H - 344, 240, H - 330],
+      Border: [0, 0, 0],
+      A: { Type: "Action", S: "URI", URI: PDFString.of("https://www.tiktok.com/@phamthimau.gia") },
+    }),
+  );
+  page.node.set(PDFName.of("Annots"), doc.context.obj([link]));
+  fs.writeFileSync("test/fixtures/hop-dong-mau-GIA-8.pdf", await doc.save());
+  console.log("added link annotation to GIA-8");
+}
