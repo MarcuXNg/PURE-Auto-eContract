@@ -122,7 +122,13 @@ const { PDFDocument } = await import("pdf-lib");
 const finalDoc = await PDFDocument.load((await import("node:fs")).readFileSync(finalPath));
 assert.equal(finalDoc.getPageCount(), 2);
 if (process.env.KEEP_FINAL_PDF) (await import("node:fs")).copyFileSync(finalPath, process.env.KEEP_FINAL_PDF);
-await page.getByText("vào thư mục Tải về (Downloads)").waitFor();
+await page.getByText("~/Downloads/PURE - HDDV - HONGANH - DOVE T11.pdf").waitFor();
+await page.getByText("Tìm file ở đâu?").click();
+if (SHOTS) {
+  const tag = await page.addStyleTag({ content: "footer{display:none!important}" });
+  await page.locator(".final-pdf").screenshot({ path: "docs/images/3b-saved-hint.png" });
+  await tag.evaluate((el) => el.remove());
+}
 step("final PDF keeps all pages and is named after the document");
 
 // Copy all: fixed format for pasting into other tools
@@ -215,7 +221,7 @@ await shot("7b-batch-summary", true);
 const downloads = [];
 page.on("download", (d) => downloads.push(d.suggestedFilename()));
 await page.getByRole("button", { name: /Tải tất cả PDF cuối cùng \(2\)/ }).click();
-await page.getByText("Đã lưu 2 file PDF").waitFor();
+await page.getByText("~/Downloads/PURE - HDDV - HONGANH - AXE T11.pdf").first().waitFor();
 await page.waitForTimeout(500);
 assert.equal(downloads.length, 2);
 step("batch: done items advance automatically, summary downloads all final PDFs");
@@ -223,6 +229,12 @@ step("batch: done items advance automatically, summary downloads all final PDFs"
 await page.getByRole("button", { name: "Làm lô mới" }).click();
 await page.getByText("Kéo thả 1 hoặc nhiều file PDF").waitFor();
 step("batch: new batch resets");
+
+// A single unreadable file must not trap the user.
+await page.locator('input[type="file"]').setInputFiles([{ name: "hong.pdf", mimeType: "application/pdf", buffer: Buffer.from("x") }]);
+await page.getByRole("button", { name: "✕ Bỏ file này" }).click();
+await page.getByText("Kéo thả 1 hoặc nhiều file PDF").waitFor();
+step("single broken file can be removed");
 
 await browser.close();
 console.log("\nUI flow OK");

@@ -194,6 +194,14 @@ describe("update check", () => {
     expect((await checkForUpdate("0.2.0", fakeFetch(["0.1.0", "0.2.0"]))).updateAvailable).toBe(false);
   });
 
+  it("handles prerelease and non-semver current versions", async () => {
+    expect((await checkForUpdate("0.2.0-rc.1", fakeFetch(["0.2.0"]))).updateAvailable).toBe(true);
+    expect((await checkForUpdate("0.3.0-rc.1", fakeFetch(["0.2.0"]))).updateAvailable).toBe(false);
+    const dev = await checkForUpdate("dev", fakeFetch(["0.2.0"]));
+    expect(dev.updateAvailable).toBe(false);
+    expect(dev.error).toMatch(/Không so sánh được/);
+  });
+
   it("fails softly when offline", async () => {
     const offline = (async () => {
       throw new Error("offline");

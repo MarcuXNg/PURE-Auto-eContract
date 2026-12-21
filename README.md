@@ -158,6 +158,12 @@ Tô nhầm chỗ = app đọc sai.
 - Phải tick **“Tôi đã soát thông tin và vị trí ký”** thì nút **✅ Đã tạo xong** mới bấm được.
 - Bấm **Đã tạo xong** → lưu lịch sử, quay về màn Upload cho hợp đồng tiếp theo.
 
+  **File lưu ở đâu?** App hiện đúng đường dẫn ngay dưới nút, ví dụ `~/Downloads/PURE - HDDV - HONGANH - AXE T11.pdf`
+  (`~` = thư mục người dùng của bạn). Cách mở: **Finder** → cột trái bấm **Tải về** (Downloads), hoặc trong Finder bấm
+  `⌘ ⌥ L`. Bấm **“Tìm file ở đâu?”** trong app để xem hướng dẫn chi tiết. Trùng tên thì trình duyệt tự thêm “ (1)”.
+
+  ![Đã lưu PDF cuối cùng](docs/images/3b-saved-hint.png)
+
 ### 2.4 Copy tất cả
 
 Nút **📋 Copy tất cả** (màn Kết quả và màn Xem lại) copy một đoạn theo mẫu cố định, để dán sang công cụ khác:

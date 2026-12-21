@@ -24,6 +24,10 @@ export function App() {
   const [notice, setNotice] = useState<string | null>(null);
   // Files are read one at a time; this chain keeps that order.
   const loadChain = useRef<Promise<void>>(Promise.resolve());
+  // Latest items for async callbacks (loading chain, after awaits) – avoids writing back stale arrays.
+  const itemsRef = useRef<QueueItem[]>([]);
+  itemsRef.current = items;
+  const isAlive = (id: string) => itemsRef.current.some((i) => i.id === id);
 
   useEffect(() => {
     api.health().then((h) => setVersion(h.version)).catch(() => setVersion("?"));
@@ -62,13 +66,19 @@ export function App() {
       done: false,
     }));
     setItems((list) => [...list, ...newItems]);
+    const current = items.find((i) => i.id === activeId);
+    if (!current || current.done || showSummary) setActiveId(newItems[0]!.id);
     setShowSummary(false);
-    if (!activeId) setActiveId(newItems[0]!.id);
 
     for (const item of newItems) {
       loadChain.current = loadChain.current.then(async () => {
+        if (!isAlive(item.id)) return; // removed before its turn: skip the upload entirely
         try {
           const session = await loadSession(item.file);
+          if (!isAlive(item.id)) {
+            session.doc.destroy(); // removed while loading
+            return;
+          }
           patch(item.id, { loading: false, session });
         } catch (e) {
           patch(item.id, { loading: false, error: e instanceof Error ? e.message : "Không đọc được file" });
@@ -78,15 +88,18 @@ export function App() {
   };
 
   const remove = (id: string) => {
-    items.find((i) => i.id === id)?.session?.doc.destroy();
-    const rest = items.filter((i) => i.id !== id);
+    const list = itemsRef.current;
+    list.find((i) => i.id === id)?.session?.doc.destroy();
+    const rest = list.filter((i) => i.id !== id);
+    itemsRef.current = rest;
     setItems(rest);
     if (activeId === id) setActiveId(rest.find((i) => !i.done)?.id ?? rest[0]?.id ?? null);
     if (!rest.length) setShowSummary(false);
   };
 
   const newBatch = () => {
-    items.forEach((i) => i.session?.doc.destroy());
+    itemsRef.current.forEach((i) => i.session?.doc.destroy());
+    itemsRef.current = [];
     setItems([]);
     setActiveId(null);
     setShowSummary(false);
@@ -95,11 +108,12 @@ export function App() {
   const active = items.find((i) => i.id === activeId) ?? null;
   const setSession = (s: Session) => active && patch(active.id, { session: s });
 
-  const markDone = () => {
-    if (!active) return;
-    const updated = items.map((i) => (i.id === active.id ? { ...i, done: true } : i));
+  const markDone = (doneId: string) => {
+    // Called after an await: read the LATEST items so loads that finished meanwhile are kept.
+    const updated = itemsRef.current.map((i) => (i.id === doneId ? { ...i, done: true } : i));
+    itemsRef.current = updated;
     setItems(updated);
-    const idx = updated.findIndex((i) => i.id === active.id);
+    const idx = updated.findIndex((i) => i.id === doneId);
     const next = [...updated.slice(idx + 1), ...updated.slice(0, idx)].find((i) => !i.done && !i.error);
     if (updated.length === 1) {
       newBatch();
@@ -131,8 +145,13 @@ export function App() {
     }
     if (active.error || !active.session) {
       return (
-        <div className="alert alert-error">
-          ⛔ {active.file.name}: {active.error ?? "Không đọc được file"}
+        <div className="failed-file">
+          <div className="alert alert-error">
+            ⛔ {active.file.name}: {active.error ?? "Không đọc được file"}
+          </div>
+          <button type="button" onClick={() => remove(active.id)}>
+            ✕ Bỏ file này
+          </button>
         </div>
       );
     }
@@ -156,7 +175,8 @@ export function App() {
         session={session}
         done={active.done}
         onBack={() => patch(active.id, { stage: "result" })}
-        onDone={markDone}
+        onDone={() => markDone(active.id)}
+        onNewBatch={items.length === 1 ? newBatch : undefined}
       />
     );
   };
@@ -180,7 +200,7 @@ export function App() {
         {notice && tab === "process" && <div className="alert alert-warning">⚠ {notice}</div>}
         {tab === "process" && (
           <>
-            {items.length > 1 && (
+            {(items.length > 1 || items.some((i) => i.done || i.error)) && (
               <QueueBar
                 items={items}
                 activeId={showSummary ? null : activeId}

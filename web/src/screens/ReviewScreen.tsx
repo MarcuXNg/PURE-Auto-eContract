@@ -10,13 +10,20 @@ import {
   type IssueTarget,
 } from "@pure/shared";
 import { PdfPreview } from "../components/PdfPreview";
+import { SavedHint } from "../components/SavedHint";
 import { CopyButton } from "../components/CopyButton";
 import { SignatureShot } from "../components/SignatureShot";
 import { api } from "../api";
 import { boxDescription, copyAllText, documentName, editedTargets, issuesFor, nameAscii, type Session } from "../lib/form";
 import { exportFinalPdf, exportPng } from "../lib/pdf";
 
-export function ReviewScreen(props: { session: Session; done?: boolean; onBack: () => void; onDone: () => void }) {
+export function ReviewScreen(props: {
+  session: Session;
+  done?: boolean;
+  onBack: () => void;
+  onDone: () => void;
+  onNewBatch?: () => void;
+}) {
   const { session } = props;
   const { form, original, result } = session;
   const [page, setPage] = useState(form.signatures.koc.page);
@@ -134,7 +141,7 @@ export function ReviewScreen(props: { session: Session; done?: boolean; onBack: 
                 ⬇ Ảnh trang ký (PNG)
               </button>
             </div>
-            {saved && <div className="msg msg-ok">✓ Đã lưu “{saved}” vào thư mục Tải về (Downloads)</div>}
+            {saved && <SavedHint files={[saved]} />}
           </div>
         </div>
         <div className="panel">
@@ -174,7 +181,14 @@ export function ReviewScreen(props: { session: Session; done?: boolean; onBack: 
             </div>
           )}
           {props.done ? (
-            <div className="alert alert-ok">✔ Hợp đồng này đã xong và đã lưu lịch sử.</div>
+            <div className="alert alert-ok">
+              ✔ Hợp đồng này đã xong và đã lưu lịch sử.{" "}
+              {props.onNewBatch && (
+                <button type="button" className="link" onClick={props.onNewBatch}>
+                  Làm hợp đồng mới
+                </button>
+              )}
+            </div>
           ) : (
             <label className="confirm">
               <input type="checkbox" checked={checked} onChange={(e) => setChecked(e.target.checked)} />

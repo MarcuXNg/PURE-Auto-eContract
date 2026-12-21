@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { SavedHint } from "../components/SavedHint";
 import { documentName } from "../lib/form";
 import { exportFinalPdf } from "../lib/pdf";
 import { itemStatus, STATUS_LABEL, type QueueItem } from "../lib/session";
@@ -7,19 +8,20 @@ export function BatchSummary(props: { items: QueueItem[]; onOpen: (id: string) =
   const [showBoxes, setShowBoxes] = useState(true);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [savedFiles, setSavedFiles] = useState<string[]>([]);
   const done = props.items.filter((i) => i.done && i.session);
   const pending = props.items.filter((i) => !i.done);
 
   const downloadAll = async () => {
     setBusy(true);
     setMessage(null);
-    let ok = 0;
+    setSavedFiles([]);
+    const names: string[] = [];
     const failed: string[] = [];
     for (const item of done) {
       const s = item.session!;
       try {
-        await exportFinalPdf(s.doc, s.bytes, s.form.signatures, documentName(s.form), { showBoxes });
-        ok++;
+        names.push(await exportFinalPdf(s.doc, s.bytes, s.form.signatures, documentName(s.form), { showBoxes }));
         // Small gap so the browser does not drop rapid consecutive downloads.
         await new Promise((r) => setTimeout(r, 400));
       } catch {
@@ -27,9 +29,8 @@ export function BatchSummary(props: { items: QueueItem[]; onOpen: (id: string) =
       }
     }
     setBusy(false);
-    setMessage(
-      `Đã lưu ${ok} file PDF vào thư mục Tải về (Downloads).` + (failed.length ? ` Lỗi: ${failed.join(", ")}` : ""),
-    );
+    setSavedFiles(names);
+    if (failed.length) setMessage(`Không tạo được: ${failed.join(", ")}`);
   };
 
   return (
@@ -88,7 +89,8 @@ export function BatchSummary(props: { items: QueueItem[]; onOpen: (id: string) =
             Làm lô mới
           </button>
         </div>
-        {message && <div className="msg msg-ok">✓ {message}</div>}
+        {savedFiles.length > 0 && <SavedHint files={savedFiles} />}
+        {message && <div className="msg msg-error">⛔ {message}</div>}
       </div>
     </div>
   );

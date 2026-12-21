@@ -11,21 +11,35 @@ export async function loadSession(file: File): Promise<Session> {
   if (!/\.pdf$/i.test(file.name) && file.type !== "application/pdf") throw new Error("Không phải file .pdf");
   if (file.size > MAX_UPLOAD_BYTES) throw new Error("File lớn hơn 20MB");
   const bytes = new Uint8Array(await file.arrayBuffer());
-  const [extracted, doc] = await Promise.all([api.extract(file), loadPdf(bytes)]);
-  // Page count is read from the PDF structure twice (pdf-lib on the server, pdf.js here). They must agree.
-  if (extracted.pageCount !== doc.numPages) {
-    doc.destroy();
-    throw new Error(
-      `Không xác định chắc số trang (đọc được ${extracted.pageCount} và ${doc.numPages}). File PDF có thể bị lỗi – tải lại PDF từ Google Docs.`,
-    );
+  const docPromise = loadPdf(bytes);
+  let extracted: Awaited<ReturnType<typeof api.extract>>;
+  let doc: Awaited<typeof docPromise>;
+  try {
+    [extracted, doc] = await Promise.all([api.extract(file), docPromise]);
+  } catch (e) {
+    // Free the pdf.js document if it opened while the server request failed.
+    docPromise.then((d) => d.destroy()).catch(() => undefined);
+    throw e;
   }
-  // Page sizes exactly as pdf.js displays them (rotation and crop applied).
-  const pages = await Promise.all(
-    Array.from({ length: doc.numPages }, async (_, i) => {
-      const vp = (await doc.getPage(i + 1)).getViewport({ scale: 1 });
-      return { width: vp.width, height: vp.height };
-    }),
-  );
+  let pages: { width: number; height: number }[];
+  try {
+    // Page count is read from the PDF structure twice (pdf-lib on the server, pdf.js here). They must agree.
+    if (extracted.pageCount !== doc.numPages) {
+      throw new Error(
+        `Không xác định chắc số trang (đọc được ${extracted.pageCount} và ${doc.numPages}). File PDF có thể bị lỗi – tải lại PDF từ Google Docs.`,
+      );
+    }
+    // Page sizes exactly as pdf.js displays them (rotation and crop applied).
+    pages = await Promise.all(
+      Array.from({ length: doc.numPages }, async (_, i) => {
+        const vp = (await doc.getPage(i + 1)).getViewport({ scale: 1 });
+        return { width: vp.width, height: vp.height };
+      }),
+    );
+  } catch (e) {
+    doc.destroy();
+    throw e;
+  }
   const result = { ...extracted, pages };
   const form = initialForm(result);
   return { file, bytes, doc, result, original: structuredClone(form), form, readCccd: form.cccd };

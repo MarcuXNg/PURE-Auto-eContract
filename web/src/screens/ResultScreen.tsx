@@ -263,7 +263,13 @@ export function ResultScreen(props: {
                         value={box.page}
                         onChange={(e) => {
                           const target = Number(e.target.value);
-                          setBox(which, moveBoxToPage(box, target, result.pages[target - 1]!));
+                          const original = session.original.signatures[which];
+                          setBox(
+                            which,
+                            target === original.page
+                              ? { ...original } // back to where the app found it
+                              : moveBoxToPage(box, target, result.pages[target - 1]!),
+                          );
                           setPage(target);
                           setHighlight(null);
                         }}

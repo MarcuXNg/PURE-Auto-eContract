@@ -1,7 +1,7 @@
 import * as pdfjs from "pdfjs-dist";
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
-import { PDFDocument, rgb } from "pdf-lib";
 import type { SignatureBox } from "@pure/shared";
+import { drawBoxesOnPdf, type PdfRect } from "./finalPdf";
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 
@@ -138,26 +138,24 @@ export async function exportFinalPdf(
   fileName: string,
   opts: { showBoxes: boolean },
 ): Promise<string> {
-  const out = await PDFDocument.load(bytes.slice());
+  const rects: PdfRect[] = [];
   if (opts.showBoxes) {
-    const colors = { koc: rgb(0.15, 0.39, 0.92), company: rgb(0.92, 0.35, 0.05) };
     for (const key of ["koc", "company"] as const) {
       const b = boxes[key];
       const vp = (await doc.getPage(b.page)).getViewport({ scale: 1 });
       const [x1, y1] = vp.convertToPdfPoint(b.x, b.y) as [number, number];
       const [x2, y2] = vp.convertToPdfPoint(b.x + b.w, b.y + b.h) as [number, number];
-      out.getPage(b.page - 1).drawRectangle({
+      rects.push({
+        page: b.page,
         x: Math.min(x1, x2),
         y: Math.min(y1, y2),
         width: Math.abs(x2 - x1),
         height: Math.abs(y2 - y1),
-        borderColor: colors[key],
-        borderWidth: 1.5,
-        borderDashArray: [5, 3],
+        color: key,
       });
     }
   }
-  const saved = await out.save();
+  const saved = rects.length ? await drawBoxesOnPdf(bytes, rects) : bytes.slice();
   const name = `${safeName(fileName)}.pdf`;
   download(new Blob([saved as BlobPart], { type: "application/pdf" }), name);
   return name;
