@@ -18,8 +18,11 @@ say "Đang tải bản mới…"
 pull_image || fail "Không tải được bản mới. Kiểm tra mạng Internet rồi thử lại."
 after=$(current_version)
 
-if docker ps --filter name=pure-auto-econtract --format '{{.Names}}' | grep -q pure-auto-econtract; then
-  docker compose up -d >/dev/null 2>&1 && wait_healthy && ok "Đã khởi động lại app"
+docker compose build updater >/dev/null 2>&1 || say "⚠ Chưa chuẩn bị được nút “Cập nhật ngay” (vẫn dùng lối tắt này được)."
+
+if docker ps --filter name=pure-auto-econtract --format '{{.Names}}' | grep -qx pure-auto-econtract; then
+  docker compose up -d app >/dev/null 2>&1 && wait_healthy && ok "Đã khởi động lại app"
+  start_updater
 fi
 
 if [ "$before" = "$after" ]; then

@@ -11,7 +11,7 @@ import { ExtractError, extractContract } from "./extract.js";
 import { HistoryStore } from "./history.js";
 import { LogStore, localDate } from "./logs.js";
 import { SettingsStore } from "./settings.js";
-import { checkForUpdate } from "./update.js";
+import { UpdateBusyError, UpdaterMailbox, UpdaterOfflineError, checkForUpdate } from "./update.js";
 
 const LOCAL_NAMES = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
@@ -139,6 +139,28 @@ export async function buildApp(
     const result = await checkForUpdate(config.version, opts.fetchImpl);
     app.log.info({ event: "update_check", latest: result.latest, available: result.updateAvailable, error: !!result.error });
     return result;
+  });
+
+  const mailbox = new UpdaterMailbox(path.join(config.dataDir, ".updater"));
+
+  app.get("/api/update/status", async () => mailbox.status());
+
+  // Covered by the Host/Origin guard above: a page on another site cannot trigger this.
+  app.post("/api/update/apply", async (_req, reply) => {
+    try {
+      const id = mailbox.request();
+      app.log.info({ event: "update_apply", id });
+      return { id };
+    } catch (e) {
+      if (e instanceof UpdateBusyError) {
+        return reply.status(409).send({ error: "BUSY", message: "Đang cập nhật – chờ một chút." });
+      }
+      if (!(e instanceof UpdaterOfflineError)) throw e;
+      app.log.warn({ event: "update_apply", error: "UPDATER_OFFLINE" });
+      return reply
+        .status(503)
+        .send({ error: "UPDATER_OFFLINE", message: "Trợ lý cập nhật chưa chạy – dùng lối tắt “Cập nhật” trên Desktop." });
+    }
   });
 
   app.get("/api/logs/stats", async () => logs.stats());

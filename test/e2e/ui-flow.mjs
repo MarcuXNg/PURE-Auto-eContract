@@ -302,6 +302,66 @@ await page.getByRole("button", { name: "Xóa", exact: true }).click();
 await page.getByText(/Đã xóa \d+ file log/).waitFor();
 step("delete logs with confirmation");
 
+// ---------- One-click update ("Cập nhật ngay"), update helper simulated ----------
+{
+  let applied = 0;
+  let polls = 0;
+  let outcome = "rolled-back";
+  const idle = { available: true, state: "idle", message: "", from: "", to: "", id: "" };
+  await page.route("**/api/update/check", (r) =>
+    r.fulfill({ json: { current: "0.4.0", latest: "9.9.9", updateAvailable: true } }),
+  );
+  await page.route("**/api/update/apply", (r) => {
+    applied++;
+    polls = 0;
+    return r.fulfill({ json: { id: `req-${applied}` } });
+  });
+  await page.route("**/api/update/status", (r) => {
+    if (!applied) return r.fulfill({ json: idle });
+    polls++;
+    const state = polls < 2 ? "pulling" : outcome;
+    const message = outcome === "rolled-back" ? "Bản mới v9.9.9 không chạy được – đã quay về bản cũ v0.4.0." : "";
+    return r.fulfill({ json: { ...idle, state, message, from: "0.4.0", to: "9.9.9", id: `req-${applied}` } });
+  });
+
+  await page.getByRole("button", { name: "Kiểm tra bản mới" }).click();
+  await page.getByRole("button", { name: "Cập nhật ngay" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByText("Hợp đồng đang làm dở").waitFor();
+  await shot("5c-settings-update-confirm");
+  await dialog.getByRole("button", { name: "Cập nhật ngay" }).click();
+  await page.getByText("Đang tải bản mới…").waitFor();
+  await page.getByText("Chưa cập nhật được.").waitFor({ timeout: 15000 });
+  await page.getByText("đã quay về bản cũ v0.4.0").waitFor();
+  assert.ok(await page.getByText("Bấm đúp", { exact: false }).first().isVisible(), "shortcut steps shown as fallback");
+  step("update now: confirm, progress, rollback shown with shortcut fallback");
+
+  // Success: the app comes back with the new version → page reloads itself.
+  outcome = "restarting";
+  await page.route("**/health", (r) => r.fulfill({ json: { ok: true, version: polls >= 2 ? "9.9.9" : "0.4.0" } }));
+  await page.getByRole("button", { name: "Kiểm tra bản mới" }).click();
+  await page.getByRole("button", { name: "Cập nhật ngay" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Cập nhật ngay" }).click();
+  await page.getByText("Đã cập nhật lên v9.9.9").waitFor({ timeout: 15000 });
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+  await page.waitForEvent("load", { timeout: 10000 });
+  step("update now: success reloads the page");
+
+  // Helper not running → no button, the Desktop shortcut steps instead.
+  await page.route("**/api/update/check", (r) =>
+    r.fulfill({ json: { current: "0.4.0", latest: "9.9.9", updateAvailable: true } }),
+  );
+  await page.route("**/api/update/status", (r) => r.fulfill({ json: { ...idle, available: false } }));
+  await page.getByRole("button", { name: "Cài đặt" }).click();
+  await page.getByRole("button", { name: "Kiểm tra bản mới" }).click();
+  await page.getByText("Có bản mới v9.9.9").waitFor();
+  await page.waitForTimeout(300);
+  assert.equal(await page.getByRole("button", { name: "Cập nhật ngay" }).count(), 0);
+  assert.ok(await page.getByText("Bấm đúp").first().isVisible());
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+  step("update helper not running: shortcut steps, no button");
+}
+
 // ---------- Batch: several PDFs at once ----------
 const fs = await import("node:fs");
 const pdfBuf = fs.readFileSync(PDF);

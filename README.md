@@ -37,6 +37,7 @@ Bản tương tác (bấm vào từng khối để xem chi tiết): [docs/archit
 | Thành phần | Chạy ở đâu | Làm gì |
 |---|---|---|
 | **Lối tắt** `Mở`, `Tắt`, `Cập nhật` | Mac (`.command`) · Linux (`scripts/linux/*.sh`) | Bật/tắt Docker, chạy app, tải bản mới. Không cần gõ lệnh. |
+| **Trợ lý cập nhật** (`updater/`) | 1 container Docker nhỏ, cạnh app | Chỉ làm 1 việc khi bấm **Cập nhật ngay**: `git pull` thư mục app, tải bản app mới, chạy lại, bản mới lỗi thì quay về bản cũ. Không mở cổng nào; app nhờ nó qua thư mục `data/.updater`. Chỉ nó có quyền điều khiển Docker, app thì không. |
 | **App server** (Fastify + pdf.js + zod) | 1 container Docker | Nhận PDF (chỉ trong RAM), **đọc chữ thật** trong PDF: tên, email, CCCD, nhãn hàng, tháng, người ký, ô ký dưới “ĐẠI DIỆN BÊN A/B”, JSON toàn bộ hợp đồng. Lưu lịch sử và log. Chỉ nghe `127.0.0.1:3000`. |
 | **Giao diện** (React + pdf.js + pdf-lib) | Trình duyệt trên máy | Hàng loạt nhiều PDF, vẽ trang, kéo/đổi kích thước ô ký, chọn trang · người ký · loại chữ ký, sửa dữ liệu, copy, tạo PDF cuối cùng. |
 | **Thư mục `data/`** | Máy nhân viên (ngoài container) | `history.db` (lịch sử), `settings.json` (cài đặt), `logs/` (nhật ký). Cập nhật app không mất dữ liệu. |
@@ -88,7 +89,7 @@ Kéo thả (hoặc chọn) **nhiều file PDF cùng lúc**, tối đa **20 file*
 - Bấm **Đã tạo xong** → app tự mở hợp đồng chưa làm tiếp theo.
 - **＋ Thêm file**: thêm PDF vào lô đang làm. File **trùng tên** với file đã có bị bỏ qua.
 - **✕**: bỏ 1 file khỏi danh sách.
-- **📋 Tổng kết lô**: bảng toàn bộ lô + nút **⬇ Tải tất cả PDF cuối cùng** (mỗi hợp đồng đã xong 1 file, lưu vào Downloads)
+- **Tổng kết lô**: bảng toàn bộ lô + nút **Tải tất cả PDF cuối cùng** (mỗi hợp đồng đã xong 1 file, lưu vào Downloads)
   và **Làm lô mới**. Trình duyệt có thể hỏi “cho phép tải nhiều file” → chọn **Cho phép**.
 
 ![Tổng kết lô](docs/images/7b-batch-summary.png)
@@ -132,7 +133,7 @@ Khi có nhiều số CCCD (ví dụ KOC chưa đủ tuổi có người giám h�
 - **Chọn trang ký:** ở mục **Vị trí ô ký** (bên phải), mỗi ô có ô chọn **Trang [▾]** → chọn trang muốn ký,
   khung xem trước tự nhảy tới trang đó → **kéo ô** tới chỗ muốn ký. Hai ô có thể nằm ở hai trang khác nhau.
   (Hoặc chuyển ◄ ► tới trang đó rồi bấm **“Đặt ô … vào trang này”** dưới khung xem trước.)
-- **📷 Copy ảnh vùng 2 ô ký** / **⬇ Tải ảnh vùng 2 ô ký** (xem [2.6](#26-chụp-vùng-2-ô-ký)).
+- **Copy ảnh vùng 2 ô ký** / **Tải ảnh vùng 2 ô ký** (xem [2.6](#26-chụp-vùng-2-ô-ký)).
 
 **Bên phải – thông tin copy sang MobiFone** (mỗi dòng có nút 📋 copy riêng)
 
@@ -173,17 +174,17 @@ Tô nhầm chỗ = app đọc sai.
 
 ![Xem lại bản cuối](docs/images/3-review.png)
 
-- **Chỉ xem**, không sửa được. Muốn sửa bấm **◄ Quay lại sửa** (giữ nguyên mọi chỉnh sửa).
-- Mục đã sửa có **✏️ đã sửa** kèm giá trị cũ, ví dụ `cũ: example@gmail.com`.
-- **⬇ Tạo PDF cuối cùng**: file PDF **đủ tất cả các trang**, nội dung giữ nguyên (chữ vẫn chọn/copy được),
+- **Chỉ xem**, không sửa được. Muốn sửa bấm **Quay lại sửa** (giữ nguyên mọi chỉnh sửa).
+- Mục đã sửa có **đã sửa** kèm giá trị cũ, ví dụ `cũ: example@gmail.com`.
+- **Tạo PDF cuối cùng**: file PDF **đủ tất cả các trang**, nội dung giữ nguyên (chữ vẫn chọn/copy được),
   có khung 2 ô ký đúng trang, đúng vị trí bạn đã đặt. Tên file = tên tài liệu, ví dụ
   `PURE - HDDV - HONGANH - AXE T11.pdf`, lưu vào **Downloads (Tải về)** như mọi file tải về của trình duyệt.
   - Ô tick **“Hiện khung ô ký trong PDF”** (mặc định bật). Bỏ tick nếu MobiFone tự đặt ô ký,
     vì khung vẽ trong PDF sẽ bị in luôn vào hợp đồng đã ký.
   - File PDF gốc **không bị sửa**; app tạo file mới.
   - Muốn sửa nội dung hợp đồng (tên, CCCD, điều khoản…) → sửa trên Google Docs rồi tải PDF mới vào app.
-- **⬇ Ảnh trang ký (PNG)**: ảnh các trang có ô ký.
-- Phải tick **“Tôi đã soát thông tin và vị trí ký”** thì nút **✅ Đã tạo xong** mới bấm được.
+- **Ảnh trang ký (PNG)**: ảnh các trang có ô ký.
+- Phải tick **“Tôi đã soát thông tin và vị trí ký”** thì nút **Đã tạo xong** mới bấm được.
 - Bấm **Đã tạo xong** → lưu lịch sử, quay về màn Upload cho hợp đồng tiếp theo.
 
   **File lưu ở đâu?** App hiện đúng đường dẫn ngay dưới nút, ví dụ `~/Downloads/PURE - HDDV - HONGANH - AXE T11.pdf`
@@ -194,7 +195,7 @@ Tô nhầm chỗ = app đọc sai.
 
 ### 2.4 Copy tất cả
 
-Nút **📋 Copy tất cả** (màn Kết quả và màn Xem lại) copy một đoạn theo mẫu cố định, để dán sang công cụ khác:
+Nút **Copy tất cả** (màn Kết quả và màn Xem lại) copy một đoạn theo mẫu cố định, để dán sang công cụ khác:
 
 ```
 - Tên tài liệu: PURE - HDDV - HONGANH - AXE T11
@@ -231,8 +232,8 @@ Nút **📋 Copy tất cả** (màn Kết quả và màn Xem lại) copy một �
 
 ### 2.6 Chụp vùng 2 ô ký
 
-Bấm **📷 Copy ảnh vùng 2 ô ký** → ảnh dưới đây vào clipboard, dán thẳng vào Zalo/Slack/ChatGPT (⌘V).
-Hoặc bấm **⬇ Tải ảnh vùng 2 ô ký** để lưu file PNG.
+Bấm **Copy ảnh vùng 2 ô ký** → ảnh dưới đây vào clipboard, dán thẳng vào Zalo/Slack/ChatGPT (⌘V).
+Hoặc bấm **Tải ảnh vùng 2 ô ký** để lưu file PNG.
 
 ![Vùng 2 ô ký](docs/images/6-signature-area.png)
 
@@ -242,13 +243,16 @@ Nếu 2 ô ký nằm ở 2 trang khác nhau, app ghép thành 1 ảnh (trang tr�
 
 ![Cài đặt](docs/images/5-settings.png)
 
-- **🔄 Kiểm tra bản mới**: hỏi GitHub xem có phiên bản mới không (chỉ khi bấm). Có bản mới thì hiện 3 bước:
-  bấm đúp **Tắt** → **Cập nhật** → **Mở** trên Desktop. App không tự cập nhật từ bên trong được vì như vậy
-  container phải có quyền điều khiển Docker (gần như toàn quyền với máy).
+- **Kiểm tra bản mới**: hỏi GitHub xem có phiên bản mới không (chỉ khi bấm). Có bản mới thì hiện nút
+  **Cập nhật ngay** → hỏi xác nhận → app tự tải bản mới, khởi động lại (khoảng 1 phút), trang tự tải lại.
+  Bản mới không chạy được thì **tự quay về bản cũ**. Nếu trợ lý cập nhật chưa chạy (hoặc máy dùng bản tự build),
+  app hiện 3 bước lối tắt: **Tắt** → **Cập nhật** → **Mở**.
+
+  ![Xác nhận cập nhật](docs/images/5c-settings-update-confirm.png)
 - **Tự cập nhật khi mở app**: mặc định **tắt**. Bật thì chỉ kiểm tra lúc bấm đúp “Mở”, tối đa 1 lần / 24 giờ. Không có chương trình chạy ngầm.
 - **Nhật ký (log)**: hiện số file, dung lượng, ngày cũ nhất. Tự xóa log cũ hơn **30 ngày**.
-  - **⬇ Xuất log gửi hỗ trợ**: tải file `.zip` log 7 ngày gần nhất để gửi dev khi app lỗi.
-  - **🗑 Xóa toàn bộ log**: có hỏi lại trước khi xóa. **Không** xóa lịch sử.
+  - **Xuất log gửi hỗ trợ**: tải file `.zip` log 7 ngày gần nhất để gửi dev khi app lỗi.
+  - **Xóa toàn bộ log**: có hỏi lại trước khi xóa. **Không** xóa lịch sử.
 
 ![Xác nhận xóa log](docs/images/5b-settings-delete-log.png)
 
@@ -399,19 +403,21 @@ Khác Mac một chút:
    (Nếu không tự mở: mở Safari/Chrome, gõ **localhost:3000**.)
 2. Trên Google Docs: **File › Download › PDF Document (.pdf)**.
 3. Kéo file PDF vào app → soát, sửa, kéo ô ký nếu cần → **Xem lại bản cuối**.
-4. Bấm **⬇ Tạo PDF cuối cùng** → file nằm trong **Downloads**.
+4. Bấm **Tạo PDF cuối cùng** → file nằm trong **Downloads**.
    Upload file đó lên MobiFone eContract, copy từng dòng sang, đặt 2 ô ký theo vị trí app chỉ.
-5. Tick **“Tôi đã soát”** → **✅ Đã tạo xong**.
+5. Tick **“Tôi đã soát”** → **Đã tạo xong**.
 6. Làm xong cả ngày: bấm đúp **Tắt PURE eContract** → app và Docker Desktop tắt hẳn, không còn chạy ngầm.
 
 ---
 
 ## 5. Cập nhật app
 
-- **Xem có bản mới không:** trong app vào **⚙ Cài đặt › 🔄 Kiểm tra bản mới**.
-- **Cách 1 – bấm tay:** tắt app, bấm đúp **Cập nhật** trên Desktop. Cửa sổ báo `Đã cập nhật: 0.1.0 → 0.2.0`
+- **Cách 1 – trong app (nhanh nhất):** **Cài đặt › Kiểm tra bản mới › Cập nhật ngay**. App tự `git pull`, tải bản
+  mới, khởi động lại và tải lại trang; bản mới lỗi thì tự quay về bản cũ. Giống hệt 3 lối tắt Tắt → Cập nhật → Mở,
+  nhưng không phải rời app. *Lần đầu lên bản có nút này phải dùng Cách 2 một lần* (để lấy trợ lý cập nhật).
+- **Cách 2 – lối tắt:** tắt app, bấm đúp **Cập nhật** trên Desktop. Cửa sổ báo `Đã cập nhật: 0.1.0 → 0.2.0`
   hoặc `Bạn đang dùng bản mới nhất`.
-- **Cách 2 – tự động:** vào **⚙ Cài đặt** → bật **Tự cập nhật khi mở app**. Lúc bấm “Mở”, nếu đã quá 24 giờ
+- **Cách 3 – tự động khi mở:** vào **Cài đặt** → bật **Tự cập nhật khi mở app**. Lúc bấm “Mở”, nếu đã quá 24 giờ
   từ lần kiểm tra trước, app tự tải bản mới. Không có gì chạy ngầm ngoài lúc đó.
 
 Lịch sử, cài đặt và log **không mất** khi cập nhật.
@@ -445,7 +451,7 @@ Lịch sử, cài đặt và log **không mất** khi cập nhật.
 | macOS chặn file `.command` | **Chuột phải › Mở**, hoặc **System Settings › Privacy & Security › Open Anyway**. |
 | Trình duyệt không tự mở | Tự gõ **localhost:3000** vào Safari/Chrome. |
 | Trang báo “Không kết nối được app” | Bấm đúp **Tắt** rồi **Mở** lại. |
-| App lỗi lạ | **⚙ Cài đặt › Xuất log gửi hỗ trợ**, gửi file zip cho dev. |
+| App lỗi lạ | **Cài đặt › Xuất log gửi hỗ trợ**, gửi file zip cho dev. |
 
 ---
 

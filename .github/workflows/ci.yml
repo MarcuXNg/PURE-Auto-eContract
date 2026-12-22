@@ -80,3 +80,59 @@ jobs:
             | grep -q '"value":"001234567890"'
           docker compose exec -T app sh -c 'ls node_modules | grep -c playwright' && exit 1 || echo "no playwright in image"
           docker compose down
+
+  # Real one-click update ("Cập nhật ngay") with Docker: v1.0.0 → v1.0.1, then a broken v1.0.2 must roll back.
+  updater:
+    needs: test
+    runs-on: ubuntu-24.04
+    env:
+      DC: docker compose -f docker-compose.yml -f docker-compose.ci.yml
+      IMG: localhost:5000/pure-auto-econtract:latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Throw-away registry + app v1.0.0
+        run: |
+          docker run -d -p 5000:5000 --name registry registry:2
+          docker build -q --build-arg APP_VERSION=1.0.0 -t "$IMG" .
+          docker push -q "$IMG"
+      - name: Start app and update helper (as the "Mở" shortcut does)
+        run: |
+          mkdir -p data/.updater && chmod 777 data data/.updater
+          $DC up -d app
+          for i in $(seq 1 30); do curl -fs http://127.0.0.1:3000/health | grep -q '"1.0.0"' && break; sleep 2; done
+          curl -fs http://127.0.0.1:3000/health | grep -q '"1.0.0"'
+          $DC up -d --build updater
+          for i in $(seq 1 30); do curl -fs http://127.0.0.1:3000/api/update/status | grep -q '"available":true' && break; sleep 1; done
+          curl -fs http://127.0.0.1:3000/api/update/status | grep -q '"available":true'
+      - name: Publish v1.0.1, click "Cập nhật ngay" → app comes back as v1.0.1
+        run: |
+          docker build -q --build-arg APP_VERSION=1.0.1 -t "$IMG" .
+          docker push -q "$IMG"
+          curl -fs -X POST -H 'origin: http://localhost:3000' http://127.0.0.1:3000/api/update/apply
+          for i in $(seq 1 90); do curl -fs http://127.0.0.1:3000/health | grep -q '"1.0.1"' && break; sleep 2; done
+          curl -fs http://127.0.0.1:3000/health | grep -q '"1.0.1"'
+          for i in $(seq 1 15); do grep -q '"state":"done"' data/.updater/status.json && break; sleep 1; done
+          cat data/.updater/status.json; grep -q '"state":"done"' data/.updater/status.json
+          # The new app still uses THIS folder's data (not an empty folder elsewhere): history survives.
+          src=$(docker inspect -f '{{range .Mounts}}{{if eq .Destination "/app/data"}}{{.Source}}{{end}}{{end}}' pure-auto-econtract)
+          test "$src" = "$PWD/data"
+          test -f data/history.db
+          # git ran as the folder owner: no root-owned files in the repo
+          test -z "$(find . -path ./data -prune -o -user root -print | head -n1)"
+      - name: Publish a broken v1.0.2 → update rolls back to v1.0.1
+        run: |
+          mkdir -p /tmp/broken
+          printf 'FROM %s\nLABEL org.opencontainers.image.version=1.0.2\nENV APP_VERSION=1.0.2\nCMD ["node","-e","process.exit(1)"]\n' "$IMG" > /tmp/broken/Dockerfile
+          docker build -q -t "$IMG" /tmp/broken
+          docker push -q "$IMG"
+          for i in $(seq 1 10); do curl -fs http://127.0.0.1:3000/api/update/status | grep -q '"available":true' && break; sleep 1; done
+          curl -fs -X POST -H 'origin: http://localhost:3000' http://127.0.0.1:3000/api/update/apply
+          for i in $(seq 1 90); do grep -q '"state":"rolled-back"' data/.updater/status.json 2>/dev/null && break; sleep 2; done
+          cat data/.updater/status.json; grep -q '"state":"rolled-back"' data/.updater/status.json
+          curl -fs http://127.0.0.1:3000/health | grep -q '"1.0.1"'
+      - name: Logs
+        if: failure()
+        run: |
+          $DC ps -a
+          $DC logs --no-color
+          cat data/.updater/status.json || true

@@ -1,4 +1,4 @@
-import type { ExtractResult, HistoryEntry, HistoryInput, LogStats, Settings } from "@pure/shared";
+import type { ExtractResult, HistoryEntry, HistoryInput, LogStats, Settings, UpdateStatus } from "@pure/shared";
 
 export class ApiError extends Error {}
 
@@ -34,6 +34,8 @@ export const api = {
   saveSettings: (s: Settings) => call<Settings & { version: string }>("/api/settings", json("PUT", s)),
   checkUpdate: () =>
     call<{ current: string; latest: string | null; updateAvailable: boolean; error?: string }>("/api/update/check"),
+  updateStatus: () => call<UpdateStatus>("/api/update/status"),
+  applyUpdate: () => call<{ id: string }>("/api/update/apply", json("POST", {})),
   logStats: () => call<LogStats>("/api/logs/stats"),
   clearLogs: () => call<{ deleted: number; stats: LogStats }>("/api/logs", { method: "DELETE" }),
 };

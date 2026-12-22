@@ -17,3 +17,28 @@ services:
     read_only: true
     tmpfs:
       - /tmp
+
+  # "Cập nhật ngay" in Settings. A small helper that only knows how to: git pull this folder, pull the
+  # app image above, restart the app (rolling back if the new version does not start). It can talk to
+  # Docker; the app cannot. It opens no port: the app asks it through files in data/.updater.
+  # Started by the "Mở" shortcut after the app; stopped by "Tắt" (docker compose down). Built on this
+  # computer from ./updater (not published).
+  updater:
+    build: ./updater
+    image: pure-auto-econtract-updater:local
+    container_name: pure-auto-econtract-updater
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - .:/project
+      - ./data/.updater:/mailbox
+    environment:
+      HOME: /tmp
+    restart: "no"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    # su-exec runs `git pull` as the owner of this folder (so the files never become root-owned).
+    cap_add: [SETUID, SETGID]
+    security_opt:
+      - no-new-privileges:true

@@ -1,0 +1,4 @@
+# CI only: the app image comes from a throw-away registry on the test machine (see .github/workflows/ci.yml).
+services:
+  app:
+    image: localhost:5000/pure-auto-econtract:latest

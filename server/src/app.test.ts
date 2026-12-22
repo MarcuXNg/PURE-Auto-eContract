@@ -214,3 +214,64 @@ describe("update check", () => {
     expect(await checkForUpdate("0.1.0", offline)).toMatchObject({ updateAvailable: false, latest: null });
   });
 });
+
+describe("one-click update mailbox", () => {
+  const mb = () => path.join(dir, ".updater");
+  const write = (name: string, content: string) => {
+    fs.mkdirSync(mb(), { recursive: true });
+    fs.writeFileSync(path.join(mb(), name), content);
+  };
+  const nowS = () => Math.floor(Date.now() / 1000);
+  const status = async () => (await ctx.app.inject({ method: "GET", url: "/api/update/status", headers: { host: "localhost:3000" } })).json();
+  const apply = (origin?: string) =>
+    ctx.app.inject({
+      method: "POST",
+      url: "/api/update/apply",
+      headers: { host: "localhost:3000", ...(origin ? { origin } : {}) },
+    });
+
+  it("helper not running → not available, apply refused with 503", async () => {
+    expect(await status()).toMatchObject({ available: false, state: "idle" });
+    const r = await apply("http://localhost:3000");
+    expect(r.statusCode).toBe(503);
+    expect(fs.existsSync(path.join(mb(), "request"))).toBe(false);
+  });
+
+  it("stale heartbeat counts as not running", async () => {
+    write("alive", String(nowS() - 60));
+    expect((await status()).available).toBe(false);
+  });
+
+  it("apply drops a request file with a fresh id; a second apply is refused while queued", async () => {
+    write("alive", String(nowS()));
+    expect((await status()).available).toBe(true);
+    const r = await apply("http://localhost:3000");
+    expect(r.statusCode).toBe(200);
+    const { id } = r.json();
+    expect(id).toMatch(/^[0-9a-f-]{36}$/);
+    expect(fs.readFileSync(path.join(mb(), "request"), "utf8")).toBe(id);
+    expect(await status()).toMatchObject({ state: "queued", id });
+    expect((await apply("http://localhost:3000")).statusCode).toBe(409);
+  });
+
+  it("a page on another site cannot trigger an update", async () => {
+    write("alive", String(nowS()));
+    expect((await apply("https://evil.example")).statusCode).toBe(403);
+    expect(fs.existsSync(path.join(mb(), "request"))).toBe(false);
+  });
+
+  it("reports the helper's progress; busy counts as available even without heartbeat", async () => {
+    write("alive", String(nowS() - 120));
+    write("status.json", JSON.stringify({ state: "restarting", message: "Đang khởi động lại app…", from: "0.4.0", to: "0.5.0", id: "abc", at: nowS() }));
+    expect(await status()).toMatchObject({ available: true, state: "restarting", from: "0.4.0", to: "0.5.0", id: "abc" });
+    expect((await apply("http://localhost:3000")).statusCode).toBe(409);
+  });
+
+  it("finished results are passed through; garbage status file reads as idle", async () => {
+    write("alive", String(nowS()));
+    write("status.json", JSON.stringify({ state: "rolled-back", message: "Bản mới không chạy được", from: "0.4.0", to: "0.5.0", id: "x", at: nowS() }));
+    expect(await status()).toMatchObject({ state: "rolled-back", message: "Bản mới không chạy được" });
+    write("status.json", "{half");
+    expect(await status()).toMatchObject({ state: "idle", available: true });
+  });
+});

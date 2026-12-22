@@ -12,6 +12,11 @@ SETTINGS_FILE="$DATA_DIR/settings.json"
 LAST_CHECK_FILE="$DATA_DIR/.last-update-check"
 cd "$REPO_DIR" || exit 1
 mkdir -p "$DATA_DIR"
+# Mailbox between the app (runs as another user) and the update helper (root without extra rights):
+# both must be able to write here. It only ever carries "please update to the official version".
+UPDATER_DIR="$DATA_DIR/.updater"
+mkdir -p "$UPDATER_DIR" && chmod 0777 "$UPDATER_DIR" 2>/dev/null
+IMAGE="ghcr.io/marcuxng/pure-auto-econtract"
 
 say()  { printf '%s\n' "$*"; }
 ok()   { printf '✓ %s\n' "$*"; }
@@ -85,12 +90,12 @@ update_check_due() {
 }
 
 current_version() {
-  docker image inspect ghcr.io/marcuxng/pure-auto-econtract:latest \
+  docker image inspect "$IMAGE:latest" \
     --format '{{ index .Config.Labels "org.opencontainers.image.version" }}' 2>/dev/null || echo "?"
 }
 
 pull_image() {
-  if docker compose pull --quiet; then
+  if docker compose pull --quiet app; then
     date +%s > "$LAST_CHECK_FILE"
     return 0
   fi
@@ -116,4 +121,26 @@ wait_healthy() {
     sleep 2
   done
   return 1
+}
+
+# Start the "Cập nhật ngay" helper. Never blocks the app: without it, the Desktop shortcuts still work.
+start_updater() {
+  docker compose up -d --build updater >/dev/null 2>&1 ||
+    say "⚠ Chưa bật được nút “Cập nhật ngay” trong app – vẫn cập nhật được bằng lối tắt “Cập nhật”."
+}
+
+# An in-app update that was cut off (app closed / Docker quit mid-way) is marked as failed.
+# Returns 0 when that happened, so the caller can fall back to the previous version if needed.
+recover_interrupted_update() {
+  local f="$UPDATER_DIR/status.json"
+  [ -f "$f" ] && grep -Eq '"state":"(pulling|restarting)"' "$f" || return 1
+  printf '{"state":"failed","message":"Lần cập nhật trước bị ngắt giữa chừng.","from":"","to":"","id":"","at":%s}' \
+    "$(date +%s)" > "$f.tmp" && mv -f "$f.tmp" "$f"
+  return 0
+}
+
+rollback_to_previous() {
+  docker image inspect "$IMAGE:previous" >/dev/null 2>&1 || return 1
+  say "Bản mới không chạy được – đang quay về bản trước…"
+  docker tag "$IMAGE:previous" "$IMAGE:latest" && docker compose up -d app >/dev/null 2>&1 && wait_healthy
 }

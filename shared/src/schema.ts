@@ -209,6 +209,28 @@ export interface HistoryEntry extends HistoryInput {
 export const settingsSchema = z.object({ autoUpdate: z.boolean() });
 export type Settings = z.infer<typeof settingsSchema>;
 
+/** One-click update ("Cập nhật ngay"): state written by the update helper in data/.updater/status.json. */
+export const UPDATE_STATES = ["idle", "queued", "pulling", "restarting", "done", "failed", "rolled-back"] as const;
+export type UpdateState = (typeof UPDATE_STATES)[number];
+export const updaterFileSchema = z.object({
+  state: z.enum(UPDATE_STATES),
+  message: z.string().max(300).default(""),
+  from: z.string().max(40).default(""),
+  to: z.string().max(40).default(""),
+  id: z.string().max(40).default(""),
+  at: z.number().default(0),
+});
+export interface UpdateStatus {
+  /** The helper is running (or busy updating) – the "Cập nhật ngay" button can be offered. */
+  available: boolean;
+  state: UpdateState;
+  message: string;
+  from: string;
+  to: string;
+  /** Id of the request this status belongs to (the one returned by POST /api/update/apply). */
+  id: string;
+}
+
 export interface LogStats {
   files: number;
   bytes: number;
