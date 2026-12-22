@@ -248,7 +248,11 @@ Nếu 2 ô ký nằm ở 2 trang khác nhau, app ghép thành 1 ảnh (trang tr�
   Bản mới không chạy được thì **tự quay về bản cũ**. Nếu trợ lý cập nhật chưa chạy (hoặc máy dùng bản tự build),
   app hiện 3 bước lối tắt: **Tắt** → **Cập nhật** → **Mở**.
 
-  ![Xác nhận cập nhật](docs/images/5c-settings-update-confirm.png)
+  | Có bản mới | Hỏi xác nhận |
+  |---|---|
+  | ![Cập nhật ngay](docs/images/5c-settings-update-now.png) | ![Xác nhận](docs/images/5d-settings-update-confirm.png) |
+  | **Đang cập nhật** | **Bản mới lỗi → đã quay về bản cũ** |
+  | ![Đang cập nhật](docs/images/5e-settings-update-progress.png) | ![Quay về bản cũ](docs/images/5f-settings-update-rolled-back.png) |
 - **Tự cập nhật khi mở app**: mặc định **tắt**. Bật thì chỉ kiểm tra lúc bấm đúp “Mở”, tối đa 1 lần / 24 giờ. Không có chương trình chạy ngầm.
 - **Nhật ký (log)**: hiện số file, dung lượng, ngày cũ nhất. Tự xóa log cũ hơn **30 ngày**.
   - **Xuất log gửi hỗ trợ**: tải file `.zip` log 7 ngày gần nhất để gửi dev khi app lỗi.

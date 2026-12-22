@@ -39,7 +39,7 @@ jobs:
       - run: npm run build
       - name: Start app
         run: |
-          DATA_DIR=$RUNNER_TEMP/data APP_VERSION=ci node server/dist/index.js &
+          DATA_DIR=$RUNNER_TEMP/data APP_VERSION=0.0.0-ci node server/dist/index.js &
           for i in $(seq 1 20); do curl -fs http://127.0.0.1:3000/health && break; sleep 1; done
       - run: npm run test:ui
 
